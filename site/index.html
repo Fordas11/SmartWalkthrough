@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Smart Walkthrough</title>
+  <meta name="description" content="Walk through a building design in the browser or in AR, and change its walls, floors, furniture and layout as you go.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@500;600&family=Funnel+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="#top">Smart Walkthrough</a>
+    <nav aria-label="Main">
+      <a class="quiet" href="#devices">Devices</a>
+      <a class="button" href="../">Open the walkthrough</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section id="ride" aria-label="A walk through one building design">
+      <div id="stage">
+        <img id="poster" src="media/0-site.jpg" alt="">
+        <canvas id="film" aria-hidden="true"></canvas>
+        <div class="scrim" aria-hidden="true"></div>
+
+        <div class="panel hero" data-scene="0">
+          <h1>Walk through it before it is built</h1>
+          <p>Your building design at eye level, in the browser or in AR.</p>
+          <p class="cue">Scroll to walk in</p>
+        </div>
+        <div class="panel" data-scene="1">
+          <h2>See it stand at life size</h2>
+          <p>Tap the ground with an Android phone and the building appears there, at full scale. Shrink it to 1:20 to put it on a table.</p>
+        </div>
+        <div class="panel" data-scene="2">
+          <h2>Go in through the door</h2>
+          <p>Use a keyboard and mouse, your thumbs, or simply walk with the phone in your hand.</p>
+        </div>
+        <div class="panel" data-scene="3">
+          <h2>Stand in the room</h2>
+          <p>Feel how wide it is and what the sofa leaves free. A floor plan can’t show you that.</p>
+        </div>
+        <div class="panel" data-scene="4">
+          <h2>Change it while you look</h2>
+          <p id="choices">Pick wall colours, floors, furniture and layouts, then send the result as a link.</p>
+          <div id="swatches" aria-hidden="true"></div>
+        </div>
+        <div class="panel" data-scene="5">
+          <h2>Check the view</h2>
+          <p>Find out what each window frames while it is still easy to move.</p>
+        </div>
+        <div class="panel" data-scene="6">
+          <h2>Now walk it yourself</h2>
+          <p>The pavilion you just visited is open. Nothing to install.</p>
+          <a class="button" href="../">Open the walkthrough</a>
+        </div>
+
+        <ol id="ruler" aria-label="Jump to a part of the walk"></ol>
+      </div>
+    </section>
+
+    <section id="devices">
+      <h2>What you need</h2>
+      <dl>
+        <div><dt>Any computer</dt><dd>Walk, orbit, take the guided tour and edit the room in a normal browser.</dd></div>
+        <div><dt>iPhone or iPad</dt><dd>Everything above by touch. You can also look around by moving the phone.</dd></div>
+        <div><dt>Android with Chrome</dt><dd>Everything above, plus AR: the building at life size in the space around you.</dd></div>
+      </dl>
+    </section>
+  </main>
+
+  <footer>
+    <span>Smart Walkthrough, a working prototype</span>
+    <a href="#top">Back to the plot</a>
+  </footer>
+  <script type="module" src="ride.js"></script>
+</body>
+</html>

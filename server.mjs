@@ -11,7 +11,7 @@ const port = Number(process.argv[2] || process.env.PORT || 8000);
 // Only what the page needs is public. Everything else (.git, package files, notes) is a 404.
 const isPublic = (path) =>
   path === '/index.html' ||
-  (/^\/(src|node_modules\/three\/(build|examples\/jsm))\//.test(path) && !path.split('/').some((part) => part.startsWith('.')));
+  (/^\/(src|site|node_modules\/three\/(build|examples\/jsm))\//.test(path) && !path.split('/').some((part) => part.startsWith('.')));
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -22,6 +22,7 @@ const types = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
 };
 
 http
