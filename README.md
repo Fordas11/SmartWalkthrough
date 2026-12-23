@@ -5,11 +5,24 @@ Walk through a simple AR building in the browser. three.js + WebXR, no build ste
 ```bash
 npm install
 npm start        # http://localhost:8000
+npm test         # design rules, layouts, share links, routes
 ```
 
 ## The building
 A one-room pavilion (8 × 6 m). Origin is the centre of the front door threshold; the room extends toward -z.
 The back wall has a 5 × 1.9 m glass window with a landscape behind it (hills, pine forest, lake, mountains, sky).
+
+## Design editor
+Press **Design**, then tap a wall, the floor or a piece of furniture.
+
+- **Walls:** 12 colours and 4 finishes, for one wall or all of them. **Floor:** 8 materials.
+- **Furniture:** 21 pieces to add, recolour, turn (`R`), swap, drag or remove (`Delete`). Pieces snap to walls, never overlap and block walking.
+- **Layouts:** Lounge, Bedroom, Dining and work. A layout replaces the furniture only.
+- **Undo / redo** with the buttons or `Ctrl+Z` / `Ctrl+Shift+Z`.
+- The current design and the named ones are kept in this browser. **Copy link** puts the whole design in the address after `#`, so it is not sent to the server.
+
+A design is plain data (`src/design.js`). The choices live in `src/catalog.js`; to add a piece, describe it there and model it in `src/furniture.js`.
+AR shows the current design, but editing inside AR is not possible yet.
 
 ## Modes
 | Mode | What it does |
@@ -47,8 +60,16 @@ Open the printed `https://….trycloudflare.com` link in Safari, tap **Motion**,
 
 ## Layout
 - `src/motion.js` – gyro look + step detection for phones
-- `src/building.js` – walls, glass window, furniture, colliders, portal mask
+- `src/building.js` – walls, glass window, colliders, portal mask
 - `src/landscape.js` – sky shader, terrain, lake, trees, portal switch
 - `src/walk.js` – first-person controller + collision
 - `src/ar.js` – WebXR session, hit-test reticle, placement
+- `src/catalog.js` – colours, finishes, floors, furniture and layouts to choose from
+- `src/design.js` – the design as data: placement rules, validation, undo, share links
+- `src/editor.js`, `src/editor.css` – Design panel, selecting and dragging
+- `src/furniture.js`, `src/textures.js` – 3D models and generated materials
+- `src/storage.js` – saving in the browser, reading shared links
+- `src/path.js` – walking routes around furniture (tour)
 - `src/main.js` – scene, modes, tour, UI wiring
+
+`server.mjs` only serves `index.html`, `src/` and the three.js files. Add new public folders to `isPublic`.

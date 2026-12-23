@@ -88,7 +88,12 @@ export class ARSession {
     if (!this.placing || !this.hitSource || !frame) return;
     const results = frame.getHitTestResults(this.hitSource);
     const refSpace = this.renderer.xr.getReferenceSpace();
-    const pose = results.length ? results[0].getPose(refSpace) : null;
+    // take the first level surface facing up: a floor, not a wall or a ceiling
+    let pose = null;
+    for (const r of results) {
+      const q = r.getPose(refSpace);
+      if (q && q.transform.matrix[5] > 0.9) { pose = q; break; }
+    }
     this.reticle.visible = this.ghost.visible = !!pose;
     if (!pose) return;
     this.reticle.matrix.fromArray(pose.transform.matrix);
