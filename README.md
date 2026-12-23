@@ -58,7 +58,18 @@ npx cloudflared tunnel --url http://localhost:8000
 
 Open the printed `https://….trycloudflare.com` link in Safari, tap **Motion**, and allow *Motion & Orientation Access*.
 
+## Scroll page
+`/site/` is the public landing page: scrolling plays a walk from the empty plot through the pavilion to the evening view.
+It is a chain of 7 stills and 5 short clips. Clip *n* starts on still *n* and ends on still *n + 1*; the last two stills fade.
+The pictures in `site/media` are stand-ins rendered from the app itself. To replace any of them, name the files
+`still0.png` … `still6.png` and `clip0.mp4` … `clip4.mp4`, put them in one folder and run (needs [ffmpeg](https://ffmpeg.org)):
+
+```bash
+npm run site:media -- path/to/folder
+```
+
 ## Layout
+- `site/` – scroll page; `timeline.js` decides what is on screen, `ride.js` draws it
 - `src/motion.js` – gyro look + step detection for phones
 - `src/building.js` – walls, glass window, colliders, portal mask
 - `src/landscape.js` – sky shader, terrain, lake, trees, portal switch
