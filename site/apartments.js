@@ -20,14 +20,16 @@ const FACES = {
   river: [at(0, 400, 1640), at(190, 352, 1720), at(340, 262, 1850), at(385, 250, 1870)],
   park: [at(385, 250, 1870), at(682, 258, 1850)],
   town: [at(697, 303, 1800), at(975, 308, 1785)],
-  back: [[1048, 182, 935], [1070, 180, 948], [1188, 173, 952], [1234, 182, 958], [1432, 176, 946]],
 };
 /** A point on an edge at a height, k = 0 for the roof line and 1 for the bottom of floor 2. */
 const onEdge = ([x, top, bottom], k, lean = 0) => [x - lean * k, top + (bottom - top) * k];
 function band(face, floor, part) {
   let edges = face;
   if (part !== null) { // lower floors: two homes side by side on one face
-    const a = edges[0], b = edges[edges.length - 1], mid = a.map((v, i) => v + (b[i] - v) * .42);
+    const a = edges[0], b = edges[edges.length - 1], x = a[0] + (b[0] - a[0]) * .42;
+    // the dividing line lies on the facade, between the two edges either side of it
+    const n = edges.findIndex((e) => e[0] >= x), [l, r] = [edges[n - 1], edges[n]];
+    const mid = l.map((v, i) => v + (r[i] - v) * (x - l[0]) / (r[0] - l[0]));
     const cut = edges.filter((e) => e[0] < mid[0]);
     edges = part === 0 ? [...cut, mid] : [mid, ...edges.filter((e) => e[0] > mid[0])];
   }
@@ -181,7 +183,8 @@ function set(change) {
   if (!homes.includes(next.home)) next.home = homes[0];
   pinned = next;
   show(next);
-  if (change.wing) turnTo(viewOf(next.wing));
+  // the list of views arrives with the manifest, so a very quick press waits for it
+  if (change.wing) ready.then(() => turnTo(viewOf(pinned.wing)));
 }
 
 /* ------------------------------------------------------------------ the chosen home */
@@ -234,7 +237,7 @@ $('#go').addEventListener('click', enter);
 buildHits();
 frameUp();
 show(pinned);
-fetch(media('manifest.json')).then((r) => r.json()).then((m) => {
+const ready = fetch(media('manifest.json')).then((r) => r.json()).then((m) => {
   manifest = m;
   views = [HOME_VIEW, ...(m.views ?? [])];
 });
