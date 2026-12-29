@@ -1,4 +1,18 @@
 {
-  "stills": ["0-riverbank.jpg", "1-tower.jpg", "2-entrance.jpg", "3-apartment.jpg", "4-restyled.jpg", "5-view.jpg", "6-evening.jpg"],
-  "frames": [40, 40, 40, 40, 40]
+  "stills": [
+    "0-riverbank.jpg",
+    "1-tower.jpg",
+    "2-entrance.jpg",
+    "3-apartment.jpg",
+    "4-restyled.jpg",
+    "5-view.jpg",
+    "6-evening.jpg"
+  ],
+  "frames": [
+    60,
+    60,
+    60,
+    60,
+    60
+  ]
 }
