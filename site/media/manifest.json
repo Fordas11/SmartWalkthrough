@@ -32,7 +32,13 @@
     "homes/couple/b": 48,
     "homes/top/a": 48,
     "homes/top/b": 48,
-    "turn": 72
+    "turn-river": 48,
+    "turn-town": 48,
+    "turn-back": 48
   },
-  "courtyard": true
+  "views": [
+    "river",
+    "town",
+    "back"
+  ]
 }

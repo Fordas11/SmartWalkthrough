@@ -11,9 +11,9 @@ const WINGS = { river: 'River wing', park: 'Park wing', town: 'Town wing', back:
 const homesOn = (floor, wing) => (floor >= TOP ? ['top'] : floor >= FAMILY ? [wing] : ['studio', 'couple']);
 
 /*
- * The wings you can see in the two pictures of the tower (1920 x 1080): three from the river
- * (media/1-tower.jpg), and the fourth from the courtyard side (media/7-courtyard.jpg).
- * Each is a run of vertical edges: [x, top of floor 15, bottom of floor 2].
+ * The faces of the tower in the pictures (1920 x 1080). Each is a run of vertical edges:
+ * [x, top of floor 15, bottom of floor 2]. FACES are the three seen from the park side
+ * (media/1-tower.jpg); each other view shows one wing across the whole front.
  */
 const at = (x, top, bottom) => [1180 + x * .54, top * .54, bottom * .54];
 const FACES = {
@@ -43,9 +43,9 @@ function band(face, floor, part) {
  */
 const VIEWS = {
   park: { picture: '1-tower.jpg', faces: FACES, focus: 1445, eye: 0 },
-  river: { picture: '7-river.jpg', faces: {}, focus: 1445, eye: 90 },
-  town: { picture: '7-town.jpg', faces: {}, focus: 1445, eye: -90 },
-  back: { picture: '7-courtyard.jpg', faces: {}, focus: 1245, eye: 180 },
+  river: { picture: '7-river.jpg', faces: { river: [[1150, 212, 665], [1186, 182, 682], [1325, 182, 690], [1491, 179, 680]] }, focus: 1320, eye: 90 },
+  town: { picture: '7-town.jpg', faces: { town: [[1217, 250, 752], [1300, 238, 772], [1385, 238, 776], [1500, 243, 772], [1547, 253, 745]] }, focus: 1383, eye: -90 },
+  back: { picture: '7-courtyard.jpg', faces: { back: [[1000, 222, 845], [1128, 202, 878], [1240, 197, 885], [1303, 212, 868], [1348, 236, 822]] }, focus: 1175, eye: 180 },
 };
 const HOME_VIEW = 'park';
 
