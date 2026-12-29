@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <title>Smart Walkthrough</title>
-  <meta name="description" content="Walk through a building design in the browser or in AR, and change its walls, floors, furniture and layout as you go.">
+  <meta name="description" content="Choose an apartment on the tower, see its floor plan and walk to it.">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@500;600&family=Funnel+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500&family=Funnel+Sans:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,49 +14,60 @@
     <a class="brand" href="#top">Smart Walkthrough</a>
     <nav aria-label="Main">
       <a class="quiet" href="#homes">Apartments</a>
+      <a class="quiet" href="#plans">Floor plans</a>
       <a class="quiet" href="#devices">Devices</a>
-      <a class="button" href="../">Open the walkthrough</a>
+      <a class="outline" href="../">Open the walkthrough</a>
     </nav>
   </header>
 
   <main id="top">
     <section id="homes" aria-labelledby="homes-title">
-      <div class="homes-intro">
-        <h1 id="homes-title">Choose your home, then walk through it</h1>
-        <p>Point at the tower to light up a home, then click to keep it. Pick a floor and a layout, then scroll through that apartment.</p>
+      <div class="view">
+        <svg id="tower-view" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice" role="img" aria-label="The tower by the river. Use the floor slider and wing buttons to choose without a mouse.">
+          <defs>
+            <filter id="whiten" color-interpolation-filters="sRGB">
+              <feColorMatrix type="matrix" values=".21 .72 .07 0 0 .21 .72 .07 0 0 .21 .72 .07 0 0 0 0 0 1 0"/>
+              <feComponentTransfer><feFuncR type="linear" slope=".75" intercept=".52"/><feFuncG type="linear" slope=".75" intercept=".52"/><feFuncB type="linear" slope=".75" intercept=".52"/></feComponentTransfer>
+            </filter>
+            <filter id="soft" x="-20%" y="-100%" width="140%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
+            <clipPath id="lit-clip"><polygon id="lit-shape"/></clipPath>
+          </defs>
+          <image id="shot" href="media/1-tower.jpg" width="1920" height="1080"/>
+          <polygon id="glow" filter="url(#soft)"/>
+          <image id="shot-lit" href="media/1-tower.jpg" width="1920" height="1080" filter="url(#whiten)" clip-path="url(#lit-clip)"/>
+          <g id="tower-hits"></g>
+        </svg>
+        <canvas id="turn" aria-hidden="true" hidden></canvas>
       </div>
-      <div class="homes-grid">
-        <div class="tower">
-          <svg viewBox="1120 70 800 1010" role="img" aria-label="The tower. Use the floor slider and wing buttons to choose without a mouse.">
-            <defs>
-              <filter id="whiten" color-interpolation-filters="sRGB">
-                <feColorMatrix type="matrix" values=".21 .72 .07 0 0 .21 .72 .07 0 0 .21 .72 .07 0 0 0 0 0 1 0"/>
-                <feComponentTransfer><feFuncR type="linear" slope=".75" intercept=".52"/><feFuncG type="linear" slope=".75" intercept=".52"/><feFuncB type="linear" slope=".75" intercept=".52"/></feComponentTransfer>
-              </filter>
-              <filter id="soft" x="-20%" y="-100%" width="140%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
-              <clipPath id="lit-clip"><polygon id="lit-shape"/></clipPath>
-            </defs>
-            <image href="apartments-tower.jpg" width="1920" height="1080"/>
-            <polygon id="glow" filter="url(#soft)"/>
-            <image href="apartments-tower.jpg" width="1920" height="1080" filter="url(#whiten)" clip-path="url(#lit-clip)"/>
-            <g id="tower-hits"></g>
-          </svg>
+
+      <div class="intro">
+        <p class="eyebrow">Choose your home</p>
+        <h1 id="homes-title">Live above<br>the river.</h1>
+        <p class="lede">Point at the tower and click a home. Then walk into it.</p>
+      </div>
+
+      <div class="rail">
+        <label for="floor">Floor</label>
+        <input id="floor" type="range" min="2" max="15" value="9" aria-orientation="vertical">
+      </div>
+
+      <div class="dock">
+        <div class="counter" aria-live="polite">
+          <p class="level">Floor <output id="floor-out">09</output></p>
+          <h2 id="home-title"></h2>
+          <p id="home-facts"></p>
         </div>
-        <div class="home">
-          <div class="picks">
-            <label for="floor">Floor <output id="floor-out">9</output></label>
-            <input id="floor" type="range" min="2" max="15" value="9">
-            <div id="wings" class="chips" role="group" aria-label="Wing"></div>
-            <div id="home-pick" class="chips" role="group" aria-label="Apartment size" hidden></div>
-          </div>
-          <div aria-live="polite">
-            <h3 id="home-title"></h3>
-            <p id="home-facts"></p>
-          </div>
+        <div class="actions">
+          <div id="home-pick" class="chips" role="group" aria-label="Apartment size" hidden></div>
           <button id="go" class="button" type="button">Walk through this apartment</button>
-          <svg id="plan" viewBox="-0.4 -0.4 12.8 10.8" role="img"></svg>
-          <ul id="home-notes"></ul>
-          <p class="fine">Concept layouts, not construction drawings. Structure, fire safety and daylight have not been checked. Areas are measured to wall centres.</p>
+          <a class="outline" href="#plans">See the floor plan</a>
+        </div>
+        <div class="compass" role="group" aria-label="Wing">
+          <svg viewBox="-12 -12 24 24" aria-hidden="true">
+            <path class="blades" d="M-2 -2V-10H4V-2ZM2 -2H10V4H2ZM2 2V10H-4V2ZM-2 2H-10V-4H-2Z"/>
+            <path id="eye" d="M0 11.8L-2.4 9H2.4Z"/>
+          </svg>
+          <div id="wings"></div>
         </div>
       </div>
     </section>
@@ -83,6 +94,26 @@
         </div>
 
         <ol id="ruler" aria-label="Jump to a part of the walk"></ol>
+      </div>
+    </section>
+
+    <section id="plans" aria-labelledby="plan-title">
+      <div class="sheet">
+        <div class="sheet-head">
+          <h2 id="plan-title"></h2>
+          <p id="plan-where"></p>
+        </div>
+        <svg id="plan" viewBox="-0.6 -1.9 14.6 13.3" role="img"></svg>
+        <div class="sheet-side">
+          <table>
+            <caption>Room schedule</caption>
+            <thead><tr><th scope="col">No.</th><th scope="col">Room</th><th scope="col">Size</th><th scope="col">Area</th></tr></thead>
+            <tbody id="rooms"></tbody>
+            <tfoot id="totals"></tfoot>
+          </table>
+          <ul id="home-notes"></ul>
+          <p class="fine">Concept layout, not a construction drawing. Dimensions are in metres, measured to wall centres. Structure, fire safety and daylight have not been checked.</p>
+        </div>
       </div>
     </section>
 

@@ -2,6 +2,7 @@
 // Usage: npm run site:media -- <folder>
 // The folder may hold pictures (.png .jpg .webp) and clips (.mp4 .mov .webm) named:
 //   riverbank, tower, entrance, evening     the shared part of the walk (clips: riverbank, tower)
+//   courtyard, turn                         the far side of the tower, and the flight round to it
 //   <home>-a, <home>-b                      the two rooms of a home, e.g. river-a (see site/homes.js)
 // Anything that is not there keeps what the page already has.
 import { execFileSync } from 'node:child_process';
@@ -29,15 +30,18 @@ const slots = {
   tower: ['1-tower.jpg', 'clip1', 60, 72],
   entrance: ['2-entrance.jpg'],
   evening: ['6-evening.jpg'],
+  courtyard: ['7-courtyard.jpg'],
+  turn: [null, 'turn', 72, 72],
 };
 for (const home of Object.keys(ROOMS)) for (const k of ['a', 'b']) slots[`${home}-${k}`] = [`homes/${home}/${k}.jpg`, `homes/${home}/${k}`, 48, 68];
 
 for (const [name, [still, frames, keep, quality]] of Object.entries(slots)) {
-  const picture = find(name, 'png|jpe?g|webp');
+  const picture = still && find(name, 'png|jpe?g|webp');
   if (picture) {
     mkdirSync(dirname(join(media, still)), { recursive: true });
     ffmpeg('-i', join(from, picture), '-vf', cover(1920, 1080), '-frames:v', '1', '-q:v', '3', join(media, still));
     console.log(`${name}: ${picture}`);
+    if (name === 'courtyard') manifest.courtyard = true;
     if (still.startsWith('homes/') && !manifest.rooms.includes(name)) manifest.rooms.push(name);
   }
   const clip = frames && find(name, 'mp4|mov|webm');

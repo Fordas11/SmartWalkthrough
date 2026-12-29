@@ -149,7 +149,7 @@ const say = (i, title, text) => {
   panel.querySelector('p').textContent = text;
 };
 
-export async function walk({ home, floor, wing, lit }) {
+export async function walk({ home, floor, wing, lit, far }) {
   await manifestReady;
   const mine = ++build;
   const plan = PLANS[home];
@@ -159,9 +159,15 @@ export async function walk({ home, floor, wing, lit }) {
     ? [{ name: rooms[i][0].split(', ')[0], panel: 3 + i, still: `homes/${home}/${key}.jpg`, clip: 'own', frames: `homes/${home}/${key}`, focus: 0.5 }]
     : []);
   const xs = lit.map((p) => p[0]);
+  const at = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 / 1920 : 0.72;
+  // the courtyard wing is on the far side, so the walk flies round to it first
+  const tower = far
+    ? [{ name: 'Turn', panel: -2, still: '1-tower.jpg', clip: 'join', frames: 'turn', focus: 0.75 },
+      { name: 'Tower', panel: 1, still: '7-courtyard.jpg', focus: at, lit: true }]
+    : [{ name: 'Tower', panel: 1, still: '1-tower.jpg', clip: 'join', frames: 'clip1', focus: at, lit: true }];
   const scenes = [
     { name: 'Riverbank', panel: 0, still: '0-riverbank.jpg', clip: 'join', frames: 'clip0', focus: 0.45 },
-    { name: 'Tower', panel: 1, still: '1-tower.jpg', clip: 'join', frames: 'clip1', focus: (Math.min(...xs) + Math.max(...xs)) / 2 / 1920, lit: true },
+    ...tower,
     { name: 'Entrance', panel: 2, still: '2-entrance.jpg', focus: 0.42 },
     ...room(0, 'a'),
     ...room(1, 'b'),
