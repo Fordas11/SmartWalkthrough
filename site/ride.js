@@ -1,9 +1,9 @@
 import { WALL_COLORS, FLOORS, FURNITURE, LAYOUTS } from '../src/catalog.js';
 import { buildTimeline, centreOf, locate } from './timeline.js';
 
-const NAMES = ['Plot', 'Building', 'Door', 'Room', 'Finishes', 'View', 'Evening'];
+const NAMES = ['Riverbank', 'Tower', 'Entrance', 'Apartment', 'Finishes', 'View', 'Evening'];
 /** Which part of each picture (0 left, 1 right) stays visible on narrow screens. */
-const FOCUS = [0.58, 0.6, 0.5, 0.48, 0.55, 0.5, 0.5];
+const FOCUS = [0.45, 0.74, 0.42, 0.62, 0.5, 0.42, 0.4];
 const BLEND = 0.07; // share of a clip spent blending from and into the sharper stills
 
 const $ = (s) => document.querySelector(s);
