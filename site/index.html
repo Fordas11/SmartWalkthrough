@@ -52,22 +52,24 @@
       </div>
 
       <div class="dock">
-        <div class="counter" aria-live="polite">
-          <p class="level">Floor <output id="floor-out">09</output></p>
-          <h2 id="home-title"></h2>
-          <p id="home-facts"></p>
+        <div class="who">
+          <div class="compass" role="group" aria-label="Wing">
+            <svg viewBox="-12 -12 24 24" aria-hidden="true">
+              <path class="blades" d="M-2 -2V-10H4V-2ZM2 -2H10V4H2ZM2 2V10H-4V2ZM-2 2H-10V-4H-2Z"/>
+              <path id="eye" d="M0 11.8L-2.4 9H2.4Z"/>
+            </svg>
+            <div id="wings"></div>
+          </div>
+          <div class="counter" aria-live="polite">
+            <p class="level">Floor <output id="floor-out">09</output></p>
+            <h2 id="home-title"></h2>
+            <p id="home-facts"></p>
+          </div>
         </div>
         <div class="actions">
           <div id="home-pick" class="chips" role="group" aria-label="Apartment size" hidden></div>
           <button id="go" class="button" type="button">Walk through this apartment</button>
           <a class="outline" href="#plans">See the floor plan</a>
-        </div>
-        <div class="compass" role="group" aria-label="Wing">
-          <svg viewBox="-12 -12 24 24" aria-hidden="true">
-            <path class="blades" d="M-2 -2V-10H4V-2ZM2 -2H10V4H2ZM2 2V10H-4V2ZM-2 2H-10V-4H-2Z"/>
-            <path id="eye" d="M0 11.8L-2.4 9H2.4Z"/>
-          </svg>
-          <div id="wings"></div>
         </div>
       </div>
     </section>

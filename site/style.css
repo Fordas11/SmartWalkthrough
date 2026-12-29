@@ -101,7 +101,8 @@ footer { padding: 28px var(--gutter); display: flex; flex-wrap: wrap; justify-co
 .lede { max-width: 36ch; }
 .dock { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 24px; display: flex; align-items: flex-end; gap: clamp(16px, 2.6vw, 44px); pointer-events: none; }
 .dock > * { pointer-events: auto; }
-.counter { display: grid; gap: 4px; width: min(30vw, 400px); }
+.who { display: grid; gap: 14px; justify-items: start; width: min(27vw, 340px); }
+.counter { display: grid; gap: 4px; }
 .level { font-size: 14px; letter-spacing: .22em; text-transform: uppercase; font-weight: 600; }
 .level output { display: block; font: 400 clamp(48px, 5vw, 80px)/1 "Playfair Display", Georgia, serif; letter-spacing: 0; }
 .counter h2 { font-size: clamp(20px, 1.9vw, 28px); line-height: 1.15; }
@@ -194,10 +195,15 @@ tfoot td { text-align: right; }
   .rail { top: auto; grid-area: 2 / 1; position: relative; justify-self: end; align-self: center; height: 62%; bottom: auto; right: 6px; z-index: 1; }
   .view { grid-area: 2 / 1; }
   .dock { position: static; flex-direction: column; align-items: stretch; padding: 16px var(--gutter) 28px; }
-  .counter { width: auto; }
-  .compass { align-self: center; }
+  .who { width: auto; }
+  .compass { justify-self: center; }
   .outline { padding: 0 12px; font-size: 14px; }
   #plans { padding-inline: 10px; }
   .sheet-head, .sheet-side { padding: 14px 12px; }
   #plan { padding: 4px; }
+}
+/* shallow wide windows: make room for the small plan above the floor number */
+@media (max-height: 700px) and (min-height: 601px) and (min-width: 961px) {
+  .intro h1 { font-size: clamp(40px, 8.5vh, 72px); }
+  .lede { display: none; }
 }

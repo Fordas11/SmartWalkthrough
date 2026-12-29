@@ -20,6 +20,7 @@ const FACES = {
   river: [at(0, 400, 1640), at(190, 352, 1720), at(340, 262, 1850), at(385, 250, 1870)],
   park: [at(385, 250, 1870), at(682, 258, 1850)],
   town: [at(697, 303, 1800), at(975, 308, 1785)],
+  back: [[1048, 182, 935], [1070, 180, 948], [1188, 173, 952], [1234, 182, 958], [1432, 176, 946]],
 };
 /** A point on an edge at a height, k = 0 for the roof line and 1 for the bottom of floor 2. */
 const onEdge = ([x, top, bottom], k, lean = 0) => [x - lean * k, top + (bottom - top) * k];
@@ -38,7 +39,7 @@ function band(wing, floor, part) {
 /* The two sides the tower can be seen from. `focus` is where the tower stands across the picture. */
 const VIEWS = {
   front: { picture: '1-tower.jpg', wings: ['river', 'park', 'town'], focus: 1445 },
-  back: { picture: '7-courtyard.jpg', wings: ['back'], focus: 1270 },
+  back: { picture: '7-courtyard.jpg', wings: ['back'], focus: 1245 },
 };
 const viewOf = (wing) => (wing === 'back' && courtyard ? 'back' : wing === 'back' ? side : 'front');
 

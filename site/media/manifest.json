@@ -31,6 +31,8 @@
     "homes/couple/a": 48,
     "homes/couple/b": 48,
     "homes/top/a": 48,
-    "homes/top/b": 48
-  }
+    "homes/top/b": 48,
+    "turn": 72
+  },
+  "courtyard": true
 }
