@@ -24,29 +24,43 @@ const FACES = {
 };
 /** A point on an edge at a height, k = 0 for the roof line and 1 for the bottom of floor 2. */
 const onEdge = ([x, top, bottom], k, lean = 0) => [x - lean * k, top + (bottom - top) * k];
-function band(wing, floor, part) {
-  let edges = FACES[wing];
+function band(face, floor, part) {
+  let edges = face;
   if (part !== null) { // lower floors: two homes side by side on one face
     const a = edges[0], b = edges[edges.length - 1], mid = a.map((v, i) => v + (b[i] - v) * .42);
     const cut = edges.filter((e) => e[0] < mid[0]);
     edges = part === 0 ? [...cut, mid] : [mid, ...edges.filter((e) => e[0] > mid[0])];
   }
   const k0 = (LAST - floor) / (LAST - 1), k1 = (LAST - floor + 1) / (LAST - 1);
-  const lean = (i) => (wing === 'town' && i === edges.length - 1 && part !== 0 ? 34 : 0);
+  const lean = (i) => (face === FACES.town && i === edges.length - 1 && part !== 0 ? 34 : 0);
   return [...edges.map((e, i) => onEdge(e, k0, lean(i))), ...edges.map((e, i) => onEdge(e, k1, lean(i))).reverse()];
 }
 
-/* The two sides the tower can be seen from. `focus` is where the tower stands across the picture. */
+/*
+ * One picture of the tower for each wing, taken from that wing's side. The park view (the one
+ * the page opens on) also shows the river and town faces. `focus` is where the tower stands
+ * across the picture, `eye` where the viewer stands on the small plan.
+ */
 const VIEWS = {
-  front: { picture: '1-tower.jpg', wings: ['river', 'park', 'town'], focus: 1445 },
-  back: { picture: '7-courtyard.jpg', wings: ['back'], focus: 1245 },
+  park: { picture: '1-tower.jpg', faces: FACES, focus: 1445, eye: 0 },
+  river: { picture: '7-river.jpg', faces: {}, focus: 1445, eye: 90 },
+  town: { picture: '7-town.jpg', faces: {}, focus: 1445, eye: -90 },
+  back: { picture: '7-courtyard.jpg', faces: {}, focus: 1245, eye: 180 },
 };
-const viewOf = (wing) => (wing === 'back' && courtyard ? 'back' : wing === 'back' ? side : 'front');
+const HOME_VIEW = 'park';
 
-let pinned = { floor: 9, wing: 'river', home: 'river' };
+let pinned = { floor: 9, wing: 'park', home: 'park' };
 let shown = '';
-let side = 'front';
-let courtyard = false; // there is a picture of the far side
+let side = HOME_VIEW;
+let views = [HOME_VIEW]; // the views that have a picture
+const viewOf = (wing) => (views.includes(wing) ? wing : HOME_VIEW);
+/** The corners of a home in a view, or nothing if that view does not show its wing. */
+function shapeOf({ floor, wing, home }, view = side) {
+  const faces = VIEWS[view].faces;
+  if (!faces[wing]) return [];
+  const homes = homesOn(floor, wing);
+  return band(faces[wing], floor, homes.length > 1 ? homes.indexOf(home) : null);
+}
 let manifest = { frames: {} };
 
 /* ------------------------------------------------------------------ the tower fills the page */
@@ -65,11 +79,10 @@ const hits = $('#tower-hits');
 function buildHits() {
   hits.replaceChildren();
   for (let floor = LOW; floor <= LAST; floor++) {
-    for (const wing of VIEWS[side].wings) {
-      if (!FACES[wing]) continue;
+    for (const wing of Object.keys(VIEWS[side].faces)) {
       homesOn(floor, wing).forEach((home, i, all) => {
         const pick = { floor, wing, home };
-        const spot = el(hits, 'polygon', { points: band(wing, floor, all.length > 1 ? i : null).join(' ') });
+        const spot = el(hits, 'polygon', { points: shapeOf(pick).join(' ') });
         spot.dataset.floor = floor; spot.dataset.wing = wing; spot.dataset.home = home;
         spot.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(pick); });
         // a click walks into the home; a finger lights it first and walks in on the second tap
@@ -86,48 +99,55 @@ function buildHits() {
 hits.addEventListener('pointerleave', () => show(pinned));
 
 /* ------------------------------------------------------------------ turning the building */
-let turnFrames = null;
-function loadTurn() {
-  turnFrames ??= Promise.all(Array.from({ length: manifest.frames.turn ?? 0 }, async (_, i) => {
+/* Each clip flies from the park view round to one other view; played backwards it flies home. */
+const turnClips = {};
+function loadTurn(wing) {
+  turnClips[wing] ??= Promise.all(Array.from({ length: manifest.frames[`turn-${wing}`] ?? 0 }, async (_, i) => {
     const img = new Image();
-    img.src = media(`turn/${String(i).padStart(3, '0')}.webp`);
+    img.src = media(`turn-${wing}/${String(i).padStart(3, '0')}.webp`);
     await img.decode();
     return img;
   })).catch(() => []);
-  return turnFrames;
+  return turnClips[wing];
+}
+/** Plays one flight on the canvas. `back` runs it from the other view to the park view. */
+async function fly(wing, back, alive) {
+  const frames = await loadTurn(wing);
+  if (!frames.length || !alive()) return;
+  const d = Math.min(devicePixelRatio || 1, 2), g = turnCanvas.getContext('2d');
+  turnCanvas.width = view.clientWidth * d;
+  turnCanvas.height = view.clientHeight * d;
+  await new Promise((done) => {
+    let start;
+    const step = (time) => {
+      if (!alive()) return done();
+      start ??= time;
+      const t = Math.min(1, (time - start) / 1500), ease = t * t * (3 - 2 * t);
+      const along = back ? 1 - ease : ease;
+      const img = frames[Math.round(along * (frames.length - 1))];
+      const k = img.naturalWidth / 1920;
+      const [x, y, w, h] = crop(VIEWS[HOME_VIEW].focus + (VIEWS[wing].focus - VIEWS[HOME_VIEW].focus) * along);
+      g.drawImage(img, x * k, y * k, w * k, h * k, 0, 0, turnCanvas.width, turnCanvas.height);
+      turnCanvas.hidden = false;
+      if (t < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
 }
 let turning = 0;
 async function turnTo(next) {
   if (next === side) return;
   const mine = ++turning, from = side;
   side = next;
-  $('#eye').setAttribute('transform', next === 'back' ? 'rotate(180)' : '');
+  $('#eye').setAttribute('transform', `rotate(${VIEWS[next].eye})`);
   hits.replaceChildren();
   $('#homes').classList.add('turning');
-  const still = !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData;
-  const frames = still ? await loadTurn() : [];
-  if (mine !== turning) return;
-  if (frames.length) {
-    const d = Math.min(devicePixelRatio || 1, 2), g = turnCanvas.getContext('2d');
-    turnCanvas.width = view.clientWidth * d;
-    turnCanvas.height = view.clientHeight * d;
-    turnCanvas.hidden = false;
-    await new Promise((done) => {
-      let start;
-      const step = (time) => {
-        if (mine !== turning) return done();
-        start ??= time;
-        const t = Math.min(1, (time - start) / 1800), ease = t * t * (3 - 2 * t);
-        const img = frames[Math.round((next === 'back' ? ease : 1 - ease) * (frames.length - 1))];
-        const k = img.naturalWidth / 1920;
-        const [x, y, w, h] = crop(VIEWS[from].focus + (VIEWS[next].focus - VIEWS[from].focus) * ease);
-        g.drawImage(img, x * k, y * k, w * k, h * k, 0, 0, turnCanvas.width, turnCanvas.height);
-        if (t < 1) requestAnimationFrame(step); else done();
-      };
-      requestAnimationFrame(step);
-    });
-    if (mine !== turning) return;
+  const alive = () => mine === turning;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData) {
+    if (from !== HOME_VIEW) await fly(from, true, alive);
+    if (next !== HOME_VIEW) await fly(next, false, alive);
   }
+  if (!alive()) return;
   for (const id of ['#shot', '#shot-lit']) $(id).setAttribute('href', media(VIEWS[side].picture));
   await new Promise((done) => { const img = new Image(); img.src = media(VIEWS[side].picture); img.decode().then(done, done); });
   if (mine !== turning) return;
@@ -165,18 +185,12 @@ function set(change) {
 }
 
 /* ------------------------------------------------------------------ the chosen home */
-function shapeOf({ floor, wing, home }) {
-  if (!FACES[wing]) return [];
-  const homes = homesOn(floor, wing);
-  return band(wing, floor, homes.length > 1 ? homes.indexOf(home) : null);
-}
-
 const cell = (row, text, tag = 'td') => row.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
 
 function show({ floor, wing, home }) {
   const plan = PLANS[home];
   const key = `${floor} ${wing} ${home}`;
-  const points = VIEWS[side].wings.includes(wing) ? shapeOf({ floor, wing, home }).join(' ') : '';
+  const points = shapeOf({ floor, wing, home }).join(' ');
   $('#lit-shape').setAttribute('points', points);
   $('#glow').setAttribute('points', points);
   if (key === shown) return;
@@ -189,7 +203,7 @@ function show({ floor, wing, home }) {
   const loggia = plan.rooms.find((r) => r[1] === 'out');
   const facts = `${WINGS[wing]}, ${homeArea(plan).toFixed(0)} m²${loggia ? ` and a ${areaOf(loggia[2]).toFixed(0)} m² loggia` : ''}`;
   $('#home-title').textContent = plan.title;
-  $('#home-facts').textContent = `${facts}${wing === 'back' && !courtyard ? '. This wing is on the far side of the tower.' : ''}`;
+  $('#home-facts').textContent = facts;
   $('#plan-title').textContent = plan.title;
   $('#plan-where').textContent = `Floor ${floor}, ${facts.charAt(0).toLowerCase()}${facts.slice(1)}`;
 
@@ -211,7 +225,10 @@ function show({ floor, wing, home }) {
   $('#home-notes').replaceChildren(...plan.notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
 }
 
-const enter = () => walk({ ...pinned, wing: WINGS[pinned.wing].toLowerCase(), lit: shapeOf(pinned), far: pinned.wing === 'back' && courtyard });
+const enter = () => {
+  const from = viewOf(pinned.wing);
+  return walk({ ...pinned, wing: WINGS[pinned.wing].toLowerCase(), view: from, lit: shapeOf(pinned, from), picture: VIEWS[from].picture });
+};
 $('#go').addEventListener('click', enter);
 
 buildHits();
@@ -219,7 +236,7 @@ frameUp();
 show(pinned);
 fetch(media('manifest.json')).then((r) => r.json()).then((m) => {
   manifest = m;
-  courtyard = Boolean(m.courtyard);
+  views = [HOME_VIEW, ...(m.views ?? [])];
 });
 
 /* the header lies over the picture until the page is scrolled */

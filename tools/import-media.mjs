@@ -2,7 +2,8 @@
 // Usage: npm run site:media -- <folder>
 // The folder may hold pictures (.png .jpg .webp) and clips (.mp4 .mov .webm) named:
 //   riverbank, tower, entrance, evening     the shared part of the walk (clips: riverbank, tower)
-//   courtyard, turn                         the far side of the tower, and the flight round to it
+//   river, town, courtyard                  the tower seen from those sides (the park side is `tower`)
+//   turn-river, turn-town, turn-courtyard   the flight from the park side round to each of them
 //   <home>-a, <home>-b                      the two rooms of a home, e.g. river-a (see site/homes.js)
 // Anything that is not there keeps what the page already has.
 import { execFileSync } from 'node:child_process';
@@ -30,21 +31,28 @@ const slots = {
   tower: ['1-tower.jpg', 'clip1', 60, 72],
   entrance: ['2-entrance.jpg'],
   evening: ['6-evening.jpg'],
+  river: ['7-river.jpg'],
+  town: ['7-town.jpg'],
   courtyard: ['7-courtyard.jpg'],
-  turn: [null, 'turn', 72, 72],
+  'turn-river': [null, 'turn-river', 48, 68],
+  'turn-town': [null, 'turn-town', 48, 68],
+  'turn-back': [null, 'turn-back', 48, 68],
 };
+// the page calls the courtyard wing `back`
+const VIEW = { river: 'river', town: 'town', courtyard: 'back' };
 for (const home of Object.keys(ROOMS)) for (const k of ['a', 'b']) slots[`${home}-${k}`] = [`homes/${home}/${k}.jpg`, `homes/${home}/${k}`, 48, 68];
 
 for (const [name, [still, frames, keep, quality]] of Object.entries(slots)) {
   const picture = still && find(name, 'png|jpe?g|webp');
+  const given = name === 'turn-back' ? 'turn-courtyard' : name;
   if (picture) {
     mkdirSync(dirname(join(media, still)), { recursive: true });
     ffmpeg('-i', join(from, picture), '-vf', cover(1920, 1080), '-frames:v', '1', '-q:v', '3', join(media, still));
     console.log(`${name}: ${picture}`);
-    if (name === 'courtyard') manifest.courtyard = true;
+    if (VIEW[name]) manifest.views = [...new Set([...(manifest.views ?? []), VIEW[name]])];
     if (still.startsWith('homes/') && !manifest.rooms.includes(name)) manifest.rooms.push(name);
   }
-  const clip = frames && find(name, 'mp4|mov|webm');
+  const clip = frames && find(given, 'mp4|mov|webm');
   if (!clip) continue;
   const input = join(from, clip);
   const total = Number(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-count_frames', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', input], { encoding: 'utf8' }).match(/\d+/)[0]);
