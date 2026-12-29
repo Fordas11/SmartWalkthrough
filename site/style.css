@@ -73,3 +73,55 @@ footer { padding: 28px var(--gutter); display: flex; flex-wrap: wrap; justify-co
 @media (max-width: 380px) { .brand { white-space: normal; line-height: 1.05; } }
 @media (max-height: 520px) { .hero h1 { font-size: 36px; } h2 { font-size: 28px; } .panel { gap: 8px; } .panel:not(.hero) { bottom: 84px; } }
 @media (prefers-reduced-motion: reduce) { .panel, #stage::before { transition: none; transform: none; } }
+
+/* apartment picker */
+#homes { padding: clamp(48px, 7vw, 96px) var(--gutter); display: grid; gap: 32px; }
+.homes-intro { display: grid; gap: 12px; }
+.homes-intro p { max-width: 52ch; }
+.homes-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(20px, 4vw, 56px); align-items: start; }
+.tower { position: sticky; top: calc(var(--bar) + 16px); }
+.tower svg { display: block; width: 100%; max-height: calc(100vh - var(--bar) - 32px); border-radius: 6px; }
+#tower-hits polygon { fill: transparent; stroke: transparent; stroke-width: 3; cursor: pointer; }
+#tower-hits polygon:hover { stroke: rgb(255 255 255 / .8); }
+#tower-hits polygon.on { fill: rgb(233 178 60 / .55); stroke: #ffd67a; }
+.home { display: grid; gap: 16px; }
+.home h3 { margin: 0; font: 600 clamp(24px, 2.6vw, 34px)/1.15 "Funnel Display", system-ui, sans-serif; }
+.picks { display: grid; gap: 10px; }
+.picks label { font-weight: 600; }
+.picks input { width: 100%; min-height: 32px; accent-color: var(--pine); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips[hidden] { display: none; }
+.chips button { min-height: 44px; padding: 0 14px; border: 1px solid var(--pine); border-radius: 4px; background: transparent; color: var(--pine); font: 500 15px "Funnel Sans", system-ui, sans-serif; cursor: pointer; }
+.chips [aria-pressed="true"] { background: var(--pine); color: var(--plaster); }
+#plan { display: block; width: 100%; max-height: max(360px, calc(100vh - var(--bar) - 220px)); background: #fff; border-radius: 6px; padding: 8px; }
+#plan .room { stroke: var(--pine); }
+#plan .bed { fill: #f6efe2; }
+#plan .live { fill: #fbf7ee; }
+#plan .hall { fill: #ecebe6; }
+#plan .wet { fill: #e2eef1; }
+#plan .out { fill: #e3ecdf; }
+#plan .core { fill: #d9d8d2; }
+#plan .other { fill: #d9d8d2; }
+#plan .shell { fill: none; stroke: var(--pine); stroke-width: .26; }
+#plan .party { stroke: var(--pine); stroke-width: .12; stroke-dasharray: .3 .15; }
+#plan .gap { stroke: #fff; stroke-width: .28; }
+#plan .glass { stroke: #5a93a8; stroke-width: .09; }
+#plan .door { fill: none; stroke: var(--pine); stroke-width: .035; }
+#plan .slide { stroke: var(--pine); stroke-width: .05; stroke-dasharray: .2 .12; }
+#plan .items * { fill: #fff; stroke: #7b8a83; stroke-width: .03; }
+#plan text { font: 500 .27px "Funnel Sans", system-ui, sans-serif; fill: var(--pine); text-anchor: middle; paint-order: stroke; stroke: rgb(255 255 255 / .85); stroke-width: .09px; }
+#plan .size { font-weight: 400; font-size: .24px; }
+#plan .label.other { opacity: .35; }
+#home-notes { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.fine { font-size: 14px; opacity: .75; }
+@media (max-width: 860px) {
+  .homes-grid { grid-template-columns: minmax(0, 1fr); }
+  .tower { position: static; }
+  .tower svg { max-height: 70vh; margin-inline: auto; }
+  nav .quiet[href="#devices"] { display: none; }
+}
+@media (max-width: 600px) {
+  #plan { padding: 2px; }
+  #plan text { font-size: .38px; }
+  #plan .size { font-size: .34px; }
+}

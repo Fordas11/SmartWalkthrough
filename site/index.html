@@ -13,6 +13,7 @@
   <header>
     <a class="brand" href="#top">Smart Walkthrough</a>
     <nav aria-label="Main">
+      <a class="quiet" href="#homes">Apartments</a>
       <a class="quiet" href="#devices">Devices</a>
       <a class="button" href="../">Open the walkthrough</a>
     </nav>
@@ -61,6 +62,36 @@
       </div>
     </section>
 
+    <section id="homes" aria-labelledby="homes-title">
+      <div class="homes-intro">
+        <h2 id="homes-title">Choose your apartment</h2>
+        <p>Point at the tower to light up a home, then click to keep it. Homes get smaller lower down and more generous at the top.</p>
+      </div>
+      <div class="homes-grid">
+        <div class="tower">
+          <svg viewBox="1120 70 800 1010" role="img" aria-label="The tower. Use the floor slider and wing buttons to choose without a mouse.">
+            <image href="apartments-tower.jpg" width="1920" height="1080"/>
+            <g id="tower-hits"></g>
+          </svg>
+        </div>
+        <div class="home">
+          <div class="picks">
+            <label for="floor">Floor <output id="floor-out">9</output></label>
+            <input id="floor" type="range" min="2" max="15" value="9">
+            <div id="wings" class="chips" role="group" aria-label="Wing"></div>
+            <div id="home-pick" class="chips" role="group" aria-label="Apartment size" hidden></div>
+          </div>
+          <div aria-live="polite">
+            <h3 id="home-title"></h3>
+            <p id="home-facts"></p>
+          </div>
+          <svg id="plan" viewBox="-0.4 -0.4 12.8 10.8" role="img"></svg>
+          <ul id="home-notes"></ul>
+          <p class="fine">Concept layouts, not construction drawings. Structure, fire safety and daylight have not been checked. Areas are measured to wall centres.</p>
+        </div>
+      </div>
+    </section>
+
     <section id="devices">
       <h2>What you need</h2>
       <dl>
@@ -76,5 +107,6 @@
     <a href="#top">Back to the start</a>
   </footer>
   <script type="module" src="ride.js"></script>
+  <script type="module" src="apartments.js"></script>
 </body>
 </html>

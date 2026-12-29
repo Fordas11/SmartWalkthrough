@@ -61,6 +61,8 @@ Open the printed `https://….trycloudflare.com` link in Safari, tap **Motion**,
 ## Scroll page
 `/site/` is the public landing page: scrolling plays a walk from an empty riverbank up a residential tower to the evening view.
 It is a chain of 7 stills and 5 short clips. Clip *n* starts on still *n* and ends on still *n + 1*; the last two stills fade.
+Below the walk, visitors pick an apartment by pointing at the tower. The floor plans are data in `site/plans.js`, and `site/apartments.js` draws them and places the highlights over `site/apartments-tower.jpg`. They are concept layouts, not construction drawings.
+
 The pictures and clips in `site/media` were made in Google Flow from 3D renders of a tower modelled on Kaunorama in Kaunas. To replace any of them, name the files
 `still0.png` … `still6.png` and `clip0.mp4` … `clip4.mp4`, put them in one folder and run (needs [ffmpeg](https://ffmpeg.org)):
 
