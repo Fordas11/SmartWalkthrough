@@ -72,7 +72,13 @@ function buildHits() {
         const spot = el(hits, 'polygon', { points: band(wing, floor, all.length > 1 ? i : null).join(' ') });
         spot.dataset.floor = floor; spot.dataset.wing = wing; spot.dataset.home = home;
         spot.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(pick); });
-        spot.addEventListener('click', () => { pinned = pick; show(pick); });
+        // a click walks into the home; a finger lights it first and walks in on the second tap
+        let finger = false, chosen = false;
+        spot.addEventListener('pointerdown', (e) => {
+          finger = e.pointerType !== 'mouse';
+          chosen = pinned.floor === floor && pinned.wing === wing && pinned.home === home;
+        });
+        spot.addEventListener('click', () => { pinned = pick; show(pick); if (!finger || chosen) enter(); });
       });
     }
   }
@@ -205,7 +211,8 @@ function show({ floor, wing, home }) {
   $('#home-notes').replaceChildren(...plan.notes.map((n) => Object.assign(document.createElement('li'), { textContent: n })));
 }
 
-$('#go').addEventListener('click', () => walk({ ...pinned, wing: WINGS[pinned.wing].toLowerCase(), lit: shapeOf(pinned), far: pinned.wing === 'back' && courtyard }));
+const enter = () => walk({ ...pinned, wing: WINGS[pinned.wing].toLowerCase(), lit: shapeOf(pinned), far: pinned.wing === 'back' && courtyard });
+$('#go').addEventListener('click', enter);
 
 buildHits();
 frameUp();
