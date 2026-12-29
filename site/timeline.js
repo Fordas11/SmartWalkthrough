@@ -1,17 +1,19 @@
 /**
- * The walk is a chain: still, clip, still, clip … Clip i starts on still i and ends on still i + 1.
- * A still without a clip after it fades into the next one. Lengths are in screens of scrolling.
+ * The walk is a chain of stills, one per scene. A scene may have a clip:
+ * 'join' starts on this still and ends on the next one, 'own' starts on this still and ends elsewhere,
+ * so it fades into the next still. A scene without a clip fades too. Lengths are in screens of scrolling.
  */
 const HOLD = 0.7, CLIP = 1.3, FADE = 0.6;
 
-export function buildTimeline(stillCount, clipCount) {
+export function buildTimeline(clips) {
   const segments = [];
   let at = 0;
   const add = (type, i, length) => { segments.push({ type, i, from: at, to: at + length }); at += length; };
-  for (let i = 0; i < stillCount; i++) {
+  clips.forEach((clip, i) => {
     add('still', i, HOLD);
-    if (i < stillCount - 1) add(i < clipCount ? 'clip' : 'fade', i, i < clipCount ? CLIP : FADE);
-  }
+    if (clip) add('clip', i, CLIP);
+    if (clip !== 'join' && i < clips.length - 1) add('fade', i, FADE);
+  });
   return { segments, length: at };
 }
 

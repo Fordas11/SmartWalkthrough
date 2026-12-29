@@ -35,7 +35,7 @@ nav { display: flex; align-items: center; gap: 24px; }
 #stage::before { content: ""; position: absolute; z-index: 1; inset: 0 0 30%; background: linear-gradient(rgb(244 242 236 / .92), rgb(244 242 236 / .8) 55%, transparent); opacity: 0; transition: opacity .35s; }
 #stage:has(.hero.on)::before { opacity: 1; }
 .panel, #ruler { z-index: 2; }
-.hero h1 { font-size: clamp(40px, 6.6vw, 92px); }
+.hero h2 { font-size: clamp(40px, 6.6vw, 92px); }
 .hero p { font-size: 19px; }
 .cue { font-weight: 600; }
 .cue::after { content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 10px; border: solid; border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); }
@@ -71,19 +71,24 @@ footer { padding: 28px var(--gutter); display: flex; flex-wrap: wrap; justify-co
   #ruler [aria-current] span { opacity: 1; }
 }
 @media (max-width: 380px) { .brand { white-space: normal; line-height: 1.05; } }
-@media (max-height: 520px) { .hero h1 { font-size: 36px; } h2 { font-size: 28px; } .panel { gap: 8px; } .panel:not(.hero) { bottom: 84px; } }
+@media (max-height: 520px) { .hero h2 { font-size: 36px; } h2 { font-size: 28px; } .panel { gap: 8px; } .panel:not(.hero) { bottom: 84px; } }
 @media (prefers-reduced-motion: reduce) { .panel, #stage::before { transition: none; transform: none; } }
 
 /* apartment picker */
+#ride[hidden] { display: none; }
+#homes h1 { font-size: clamp(34px, 5vw, 64px); }
+#go { justify-self: start; border: 0; font: 600 17px "Funnel Sans", system-ui, sans-serif; cursor: pointer; }
+.ends { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+.other-home { padding-block: 10px; text-underline-offset: 4px; }
 #homes { padding: clamp(48px, 7vw, 96px) var(--gutter); display: grid; gap: 32px; }
 .homes-intro { display: grid; gap: 12px; }
 .homes-intro p { max-width: 52ch; }
 .homes-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(20px, 4vw, 56px); align-items: start; }
 .tower { position: sticky; top: calc(var(--bar) + 16px); }
+.tower svg image { pointer-events: none; }
 .tower svg { display: block; width: 100%; max-height: calc(100vh - var(--bar) - 32px); border-radius: 6px; }
-#tower-hits polygon { fill: transparent; stroke: transparent; stroke-width: 3; cursor: pointer; }
-#tower-hits polygon:hover { stroke: rgb(255 255 255 / .8); }
-#tower-hits polygon.on { fill: rgb(233 178 60 / .55); stroke: #ffd67a; }
+#tower-hits polygon { fill: transparent; cursor: pointer; }
+#glow { fill: #fff; opacity: .75; pointer-events: none; }
 .home { display: grid; gap: 16px; }
 .home h3 { margin: 0; font: 600 clamp(24px, 2.6vw, 34px)/1.15 "Funnel Display", system-ui, sans-serif; }
 .picks { display: grid; gap: 10px; }

@@ -59,12 +59,13 @@ npx cloudflared tunnel --url http://localhost:8000
 Open the printed `https://….trycloudflare.com` link in Safari, tap **Motion**, and allow *Motion & Orientation Access*.
 
 ## Scroll page
-`/site/` is the public landing page: scrolling plays a walk from an empty riverbank up a residential tower to the evening view.
-It is a chain of 7 stills and 5 short clips. Clip *n* starts on still *n* and ends on still *n + 1*; the last two stills fade.
-Below the walk, visitors pick an apartment by pointing at the tower. The floor plans are data in `site/plans.js`, and `site/apartments.js` draws them and places the highlights over `site/apartments-tower.jpg`. They are concept layouts, not construction drawings.
+`/site/` is the public landing page. Visitors first choose a home by pointing at the tower (or with the floor slider and wing buttons), then scroll through a walk to that apartment:
+riverbank, tower with the chosen apartment lit, entrance, two of its rooms, evening.
 
-The pictures and clips in `site/media` were made in Google Flow from 3D renders of a tower modelled on Kaunorama in Kaunas. To replace any of them, name the files
-`still0.png` … `still6.png` and `clip0.mp4` … `clip4.mp4`, put them in one folder and run (needs [ffmpeg](https://ffmpeg.org)):
+The floor plans are data in `site/plans.js`; `site/apartments.js` draws them and lights the apartment on `site/apartments-tower.jpg`, and `site/ride.js` plays the walk. The two rooms shown for each home are listed in `site/homes.js`. The plans are concept layouts, not construction drawings.
+
+The pictures and clips in `site/media` were made in Google Flow. The tower is modelled on Kaunorama in Kaunas, and the rooms were described to Flow from the floor plans, so they match only roughly. To replace any of them, name the files
+`riverbank`, `tower`, `entrance`, `evening`, `<home>-a` and `<home>-b` (for example `river-a.jpg` and `river-a.mp4`), put them in one folder and run (needs [ffmpeg](https://ffmpeg.org)):
 
 ```bash
 npm run site:media -- path/to/folder

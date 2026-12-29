@@ -1,24 +1,22 @@
 import { WALL_COLORS, FLOORS, FURNITURE, LAYOUTS } from '../src/catalog.js';
+import { PLANS, areaOf } from './plans.js';
+import { ROOMS } from './homes.js';
 import { buildTimeline, centreOf, locate } from './timeline.js';
 
-const NAMES = ['Riverbank', 'Tower', 'Entrance', 'Apartment', 'Finishes', 'View', 'Evening'];
-/** Which part of each picture (0 left, 1 right) stays visible on narrow screens. */
-const FOCUS = [0.45, 0.74, 0.42, 0.62, 0.5, 0.42, 0.4];
 const BLEND = 0.07; // share of a clip spent blending from and into the sharper stills
 
 const $ = (s) => document.querySelector(s);
-const ride = $('#ride'), stage = $('#stage'), film = $('#film'), ruler = $('#ruler');
+const ride = $('#ride'), stage = $('#stage'), film = $('#film'), ruler = $('#ruler'), poster = $('#poster');
 const g = film.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const media = (path) => new URL(`media/${path}`, import.meta.url).href;
 const lerp = (a, b, t) => a + (b - a) * t;
 
-const manifest = await (await fetch(media('manifest.json'))).json();
-const timeline = buildTimeline(manifest.stills.length, manifest.frames.length);
-ride.style.height = `calc(${timeline.length + 1} * 100vh)`;
+let manifest;
+const manifestReady = fetch(media('manifest.json')).then(async (r) => { manifest = await r.json(); });
 
 /* ------------------------------------------------------------------ text from the catalogue */
-$('#choices').textContent = `${WALL_COLORS.length} wall colours, ${FLOORS.length} floors, ${FURNITURE.length} pieces of furniture and decor, ${LAYOUTS.length} layouts. Send the result as a link.`;
+$('#choices').textContent = `The walkthrough app has ${WALL_COLORS.length} wall colours, ${FLOORS.length} floors, ${FURNITURE.length} pieces of furniture and decor and ${LAYOUTS.length} layouts. It runs on a one-room demo pavilion, not this tower yet.`;
 for (const c of WALL_COLORS) {
   const i = document.createElement('i');
   i.style.background = c.hex;
@@ -27,38 +25,42 @@ for (const c of WALL_COLORS) {
 
 /* ------------------------------------------------------------------ pictures */
 let dirty = true;
+const cache = new Map();
 /** An image that knows whether it can be drawn. A missing file is simply never ready. */
 function load(path) {
+  if (cache.has(path)) return cache.get(path);
   const img = new Image();
   img.src = media(path);
   const entry = { img, ready: false };
   entry.done = img.decode().then(() => { entry.ready = true; dirty = true; }, () => {});
+  cache.set(path, entry);
   return entry;
 }
-const stills = [];
-const clips = manifest.frames.map(() => null);
-const loadClip = (c) => {
-  clips[c] ??= Array.from({ length: manifest.frames[c] }, (_, i) => load(`clip${c}/${String(i).padStart(3, '0')}.webp`));
-  return Promise.all(clips[c].map((f) => f.done));
-};
-async function loadAll() {
-  stills.push(load(manifest.stills[0]));
+
+/* the walk being shown: scenes, timeline, stills, clips and the lit apartment */
+let view = null;
+let build = 0;
+
+async function loadAll(mine) {
+  const { scenes, stills, clips } = view;
   await stills[0].done;
-  for (const path of manifest.stills.slice(1)) stills.push(load(path));
   if (calm.matches || navigator.connection?.saveData) return; // stills only
   // one clip at a time, always the unloaded one nearest to where the visitor is
-  while (clips.includes(null)) {
-    const here = locate(timeline, now).i;
-    const next = clips.map((c, i) => (c ? null : i)).filter((i) => i !== null)
-      .sort((a, b) => Math.abs(a - here) - Math.abs(b - here) || b - a)[0];
-    await loadClip(next);
+  const waiting = scenes.map((s, i) => (s.clip ? i : null)).filter((i) => i !== null);
+  while (waiting.length && mine === build) {
+    const here = locate(view.timeline, now).i;
+    waiting.sort((a, b) => Math.abs(a - here) - Math.abs(b - here) || b - a);
+    const i = waiting.shift();
+    clips[i] = Array.from({ length: manifest.frames[scenes[i].frames] }, (_, k) => load(`${scenes[i].frames}/${String(k).padStart(3, '0')}.webp`));
+    await Promise.all(clips[i].map((f) => f.done));
   }
 }
 
-/** Nearest frame of clip c that has arrived. */
-function frameNear(c, i) {
-  const frames = clips[c];
+/** Nearest frame of the clip in scene c that has arrived. */
+function frameNear(c, p) {
+  const frames = view.clips[c];
   if (!frames) return null;
+  const i = Math.round(p * (frames.length - 1));
   for (let d = 0; d < frames.length; d++) {
     if (frames[i - d]?.ready) return frames[i - d];
     if (frames[i + d]?.ready) return frames[i + d];
@@ -67,41 +69,60 @@ function frameNear(c, i) {
 }
 
 /* ------------------------------------------------------------------ drawing */
-function draw(entry, focus, alpha = 1) {
+/** The tower picture washed towards white; only the chosen apartment is drawn from it. */
+let white = null;
+function whiten(img) {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d');
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = 132 + 0.75 * (0.21 * a[i] + 0.72 * a[i + 1] + 0.07 * a[i + 2]);
+  x.putImageData(d, 0, 0);
+  return c;
+}
+
+function draw(i, entry, alpha = 1) {
   if (!entry?.ready || alpha <= 0) return;
-  const { img } = entry, W = film.width, H = film.height;
+  const { img } = entry, W = film.width, H = film.height, focus = view.scenes[i].focus;
   const s = Math.max(W / img.naturalWidth, H / img.naturalHeight);
   const w = img.naturalWidth * s, h = img.naturalHeight * s;
+  const left = Math.min(0, Math.max(W - w, W / 2 - focus * w)), top = (H - h) / 2;
   g.globalAlpha = Math.min(1, alpha);
-  g.drawImage(img, Math.min(0, Math.max(W - w, W / 2 - focus * w)), (H - h) / 2, w, h);
+  g.drawImage(img, left, top, w, h);
+  if (entry !== view.stills[i] || !view.scenes[i].lit) return;
+  white ??= whiten(img);
+  const shape = new Path2D();
+  view.lit.forEach(([x, y], k) => shape[k ? 'lineTo' : 'moveTo'](left + x * s, top + y * s));
+  shape.closePath();
+  g.save();
+  g.shadowColor = 'rgb(255 255 255 / .8)'; g.shadowBlur = 18 * s; g.fillStyle = '#fff';
+  g.fill(shape); // the glow around it
+  g.shadowBlur = 0;
+  g.clip(shape);
+  g.drawImage(white, left, top, w, h);
+  g.restore();
 }
 
 function paint({ type, i, p }) {
-  if (type === 'still') return draw(stills[i], FOCUS[i]);
-  const focus = lerp(FOCUS[i], FOCUS[i + 1], p);
-  const frame = type === 'clip' ? frameNear(i, Math.round(p * (manifest.frames[i] - 1))) : null;
-  if (!frame) {
-    draw(stills[i], focus);
-    return draw(stills[i + 1], focus, type === 'fade' ? p : (p - 0.35) / 0.3);
+  const { stills, scenes } = view;
+  if (type === 'still') return draw(i, stills[i]);
+  if (type === 'clip') {
+    const frame = frameNear(i, p);
+    if (!frame) return draw(i, stills[i]);
+    draw(i, frame);
+    draw(i, stills[i], 1 - p / BLEND);
+    if (scenes[i].clip === 'join') draw(i + 1, stills[i + 1], 1 - (1 - p) / BLEND);
+    return;
   }
-  draw(frame, focus);
-  draw(stills[i], focus, 1 - p / BLEND);
-  draw(stills[i + 1], focus, 1 - (1 - p) / BLEND);
+  // a fade starts on the last thing shown: the end of this scene's clip, or its still
+  draw(i, (scenes[i].clip && frameNear(i, 1)) || stills[i]);
+  draw(i + 1, stills[i + 1], p);
 }
 
 /* ------------------------------------------------------------------ text and ruler */
 const panels = [...document.querySelectorAll('.panel')];
-const stops = NAMES.map((name, i) => {
-  const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('span');
-  s.textContent = name;
-  b.type = 'button';
-  b.append(s);
-  b.addEventListener('click', () => scrollTo({ top: start() + (centreOf(timeline, i) / timeline.length) * range(), behavior: calm.matches ? 'auto' : 'smooth' }));
-  li.append(b);
-  ruler.append(li);
-  return b;
-});
-let shown = null, current = null;
+let stops = [], shown = null, current = null;
 function label({ type, i, p }) {
   // text stays a little after its still ends and comes in just before the next one starts
   const panel = type === 'still' || p < 0.12 ? i : p > 0.88 ? i + 1 : -1;
@@ -114,19 +135,79 @@ function label({ type, i, p }) {
     }
   }
   const stop = type === 'still' || p < 0.5 ? i : i + 1;
-  if (stop !== current) {
+  if (stop !== current && stops[stop]) {
     current = stop;
     stops.forEach((b, k) => (k === stop ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
   }
-  ruler.style.setProperty('--at', (i + (type === 'still' ? 0 : p)) / (NAMES.length - 1));
+  ruler.style.setProperty('--at', Math.min(1, (i + (type === 'still' ? 0 : p)) / (view.scenes.length - 1)));
+}
+
+/* ------------------------------------------------------------------ one walk for one apartment */
+const say = (i, title, text) => {
+  const panel = panels[i];
+  panel.querySelector('h2').textContent = title;
+  panel.querySelector('p').textContent = text;
+};
+
+export async function walk({ home, floor, wing, lit }) {
+  await manifestReady;
+  const mine = ++build;
+  const plan = PLANS[home];
+  const rooms = ROOMS[home].map((name) => plan.rooms.find((r) => r[0] === name && (!plan.own || r[4] === plan.own)));
+  // a room is part of the walk once its picture has been imported
+  const room = (i, key) => (manifest.rooms.includes(`${home}-${key}`)
+    ? [{ name: rooms[i][0].split(', ')[0], panel: 3 + i, still: `homes/${home}/${key}.jpg`, clip: 'own', frames: `homes/${home}/${key}`, focus: 0.5 }]
+    : []);
+  const xs = lit.map((p) => p[0]);
+  const scenes = [
+    { name: 'Riverbank', panel: 0, still: '0-riverbank.jpg', clip: 'join', frames: 'clip0', focus: 0.45 },
+    { name: 'Tower', panel: 1, still: '1-tower.jpg', clip: 'join', frames: 'clip1', focus: (Math.min(...xs) + Math.max(...xs)) / 2 / 1920, lit: true },
+    { name: 'Entrance', panel: 2, still: '2-entrance.jpg', focus: 0.42 },
+    ...room(0, 'a'),
+    ...room(1, 'b'),
+    { name: 'Evening', panel: 5, still: '6-evening.jpg', focus: 0.4 },
+  ];
+  for (const s of scenes) if (s.clip && !manifest.frames[s.frames]) delete s.clip; // no clip made yet
+
+  say(0, plan.title, `Floor ${floor}, ${wing}. Scroll to walk in.`);
+  say(1, 'This one is yours', `It is lit in white, on floor ${floor}.`);
+  say(2, 'Come in', `Through the entrance and up to floor ${floor}.`);
+  rooms.forEach((r, i) => say(3 + i, r[0], `${areaOf(r[2]).toFixed(0)} m². ${plan.notes[i]}`));
+
+  panels.forEach((el, k) => {
+    el.dataset.scene = scenes.findIndex((s) => s.panel === k);
+    el.classList.remove('on');
+    el.inert = true;
+  });
+
+  view = { scenes, lit, timeline: buildTimeline(scenes.map((s) => s.clip)), stills: scenes.map((s) => load(s.still)), clips: [] };
+  stops = [];
+  ruler.replaceChildren(...scenes.map((scene, i) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button';
+    b.append(Object.assign(document.createElement('span'), { textContent: scene.name }));
+    b.addEventListener('click', () => scrollTo({ top: start() + (centreOf(view.timeline, i) / view.timeline.length) * range(), behavior: calm.matches ? 'auto' : 'smooth' }));
+    li.append(b);
+    stops.push(b);
+    return li;
+  }));
+  shown = current = null;
+  now = 0;
+  dirty = true;
+  ride.hidden = false;
+  ride.style.height = `calc(${view.timeline.length + 1} * 100vh)`;
+  poster.src = media(scenes[0].still);
+  resize();
+  scrollTo({ top: start(), behavior: 'auto' });
+  loadAll(mine);
 }
 
 /* ------------------------------------------------------------------ scroll */
-const start = () => ride.offsetTop - parseFloat(getComputedStyle(stage).top); // the stage sticks below the header
+const start = () => ride.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(stage).top); // the stage sticks below the header
 const range = () => ride.offsetHeight - stage.offsetHeight;
 const target = () => {
   const y = (scrollY - start()) / range();
-  return Math.min(1, Math.max(0, y)) * timeline.length;
+  return Math.min(1, Math.max(0, y)) * view.timeline.length;
 };
 
 function resize() {
@@ -135,26 +216,25 @@ function resize() {
   film.height = Math.round(stage.clientHeight * d);
   dirty = true;
 }
-const sized = new ResizeObserver(resize);
-sized.observe(stage);
+new ResizeObserver(resize).observe(stage);
 
-let now = target(), last = 0;
+let now = 0, last = 0;
 function tick(time) {
   const dt = Math.min(0.1, (time - last) / 1000);
   last = time;
-  const to = target();
-  if (to !== now) {
-    now = calm.matches || Math.abs(to - now) < 0.0005 ? to : lerp(now, to, 1 - Math.exp(-9 * dt));
-    dirty = true;
-  }
-  if (dirty) {
-    dirty = false;
-    const at = locate(timeline, now);
-    paint(at);
-    label(at);
+  if (view) {
+    const to = target();
+    if (to !== now) {
+      now = calm.matches || Math.abs(to - now) < 0.0005 ? to : lerp(now, to, 1 - Math.exp(-9 * dt));
+      dirty = true;
+    }
+    if (dirty) {
+      dirty = false;
+      const at = locate(view.timeline, now);
+      paint(at);
+      label(at);
+    }
   }
   requestAnimationFrame(tick);
 }
-resize();
 requestAnimationFrame(tick);
-loadAll();

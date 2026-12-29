@@ -1,4 +1,5 @@
 import { PLANS, areaOf, homeArea } from './plans.js';
+import { walk } from './ride.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const el = (parent, name, attrs = {}, text) => {
@@ -35,7 +36,7 @@ function band(wing, floor, part) {
   }
   const k0 = (LAST - floor) / (LAST - 1), k1 = (LAST - floor + 1) / (LAST - 1);
   const lean = (i) => (wing === 'town' && i === edges.length - 1 && part !== 0 ? 34 : 0);
-  return [...edges.map((e, i) => onEdge(e, k0, lean(i))), ...edges.map((e, i) => onEdge(e, k1, lean(i))).reverse()].map((p) => p.join(',')).join(' ');
+  return [...edges.map((e, i) => onEdge(e, k0, lean(i))), ...edges.map((e, i) => onEdge(e, k1, lean(i))).reverse()];
 }
 
 let pinned = { floor: 9, wing: 'river', home: 'river' };
@@ -47,7 +48,7 @@ for (let floor = LOW; floor <= LAST; floor++) {
   for (const wing of Object.keys(FACES)) {
     homesOn(floor, wing).forEach((home, i, all) => {
       const pick = { floor, wing, home };
-      const spot = el(hits, 'polygon', { points: band(wing, floor, all.length > 1 ? i : null) });
+      const spot = el(hits, 'polygon', { points: band(wing, floor, all.length > 1 ? i : null).join(' ') });
       spot.dataset.floor = floor; spot.dataset.wing = wing; spot.dataset.home = home;
       spot.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') show(pick); });
       spot.addEventListener('click', () => { pinned = pick; show(pick); });
@@ -131,10 +132,18 @@ function drawPlan(plan) {
   el(svg, 'text', { x: 1.5, y: 8, class: 'lift' }, 'stairs');
 }
 
+function shapeOf({ floor, wing, home }) {
+  if (!FACES[wing]) return [];
+  const homes = homesOn(floor, wing);
+  return band(wing, floor, homes.length > 1 ? homes.indexOf(home) : null);
+}
+
 function show({ floor, wing, home }) {
   const plan = PLANS[home];
   const key = `${floor} ${wing} ${home}`;
-  for (const s of hits.children) s.classList.toggle('on', Number(s.dataset.floor) === floor && s.dataset.wing === wing && s.dataset.home === home);
+  const points = shapeOf({ floor, wing, home }).join(' ');
+  $('#lit-shape').setAttribute('points', points); // empty for the wing on the far side
+  $('#glow').setAttribute('points', points);
   if (key === shown) return;
   shown = key;
   floorInput.value = floor;
@@ -149,4 +158,5 @@ function show({ floor, wing, home }) {
   $('#plan').setAttribute('aria-label', `Floor plan: ${plan.rooms.filter((r) => !plan.own || r[4] === plan.own).map((r) => r[0]).join('; ')}`);
   drawPlan(plan);
 }
+$('#go').addEventListener('click', () => walk({ ...pinned, wing: WINGS[pinned.wing].toLowerCase(), lit: shapeOf(pinned) }));
 show(pinned);
