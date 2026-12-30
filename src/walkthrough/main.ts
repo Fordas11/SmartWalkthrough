@@ -1,59 +1,79 @@
+/* The walkthrough page: one home, chosen by the address, in 3D and AR with the design editor. */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createLandscape, SUN_DIR } from './landscape.js';
-import { createBuilding, DECK, DIMS } from './building.js';
-import { Walker } from './walk.js';
-import { ARSession } from './ar.js';
-import { MotionControl } from './motion.js';
-import { LAYOUTS, byId } from './catalog.js';
-import { DesignStore } from './design.js';
-import { designFromUrl, loadCurrent, saveCurrent } from './storage.js';
-import { Editor } from './editor.js';
-import { findPath } from './path.js';
+import '../editor/editor.css';
+import './style.css';
+import { designFromUrl, loadCurrent, saveCurrent } from '../app/storage.ts';
+import { DesignStore, spaceOf } from '../domain/design.ts';
+import { STOREY, WINGS, homeFromQuery, homeQuery, type Wing } from '../domain/home.ts';
+import { PLANS, homeArea } from '../domain/plans.ts';
+import { inRect, openView } from '../domain/space.ts';
+import { Editor } from '../editor/editor.ts';
+import { ARSession } from '../engine/ar.ts';
+import { createBuilding } from '../engine/building.ts';
+import { SUN_DIR, createLandscape } from '../engine/landscape.ts';
+import { MotionControl } from '../engine/motion.ts';
+import { Tour, tourStops } from '../engine/tour.ts';
+import { Walker } from '../engine/walker.ts';
 
-const $ = (s) => document.querySelector(s);
-const stage = $('#stage');
-const center = new THREE.Vector3(0, 1.2, -DIMS.D / 2);
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+
+/* ------------------------------------------------------------------ which home */
+const chosen = homeFromQuery(location.search);
+const plan = PLANS[chosen.home];
+const space = spaceOf(chosen.home);
+const { bounds } = space;
+const width = bounds.x1 - bounds.x0, depth = bounds.z1 - bounds.z0;
+const center = new THREE.Vector3((bounds.x0 + bounds.x1) / 2, 0.5, (bounds.z0 + bounds.z1) / 2);
+$('#home-name').textContent = `${plan.title} · floor ${chosen.floor}, ${WINGS[chosen.wing].toLowerCase()}, ${homeArea(plan).toFixed(0)} m²`;
+$<HTMLAnchorElement>('#back').href = `../${homeQuery(chosen)}`;
+document.title = `${plan.title} · Smart Walkthrough`;
 
 /* ------------------------------------------------------------------ renderer / scene */
+const stage = $<HTMLCanvasElement>('#stage');
 const renderer = new THREE.WebGLRenderer({ canvas: stage, antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 0);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.xr.enabled = true;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xcfe3f1, 90, 420);
+scene.fog = new THREE.Fog(0xcfe3f1, 120, 460);
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 1000);
 
 // everything that belongs to the building lives in `world`, so AR can move / scale it as one
 const world = new THREE.Group();
 scene.add(world);
 
-const landscape = createLandscape();
-landscape.group.position.copy(new THREE.Vector3(0, 0, -DIMS.D / 2));
+// the ground is as far down as the floor you chose, and the river lies where this wing looks
+const RIVER_BEARING: Record<Wing, number> = { river: 0, park: Math.PI / 2, town: Math.PI, back: -Math.PI / 2 };
+const landscape = createLandscape((chosen.floor - 1) * STOREY);
+landscape.group.position.set(center.x, 0, center.z);
+landscape.group.rotation.y = Math.atan2(-space.tip.z, space.tip.x) + RIVER_BEARING[chosen.wing];
 world.add(landscape.group);
+world.add(landscape.createTower(space.rooms.flatMap((r) => r.cells)));
 
-const building = createBuilding();
+const building = createBuilding(space);
 world.add(building.group);
 
 // the design (finishes + furniture) is data; the 3D building follows it
-const store = new DesignStore(designFromUrl() ?? loadCurrent());
+const store = new DesignStore(designFromUrl(chosen.home) ?? loadCurrent(chosen.home));
 building.applyDesign(store.design);
 
 // sun + sky light
-const sun = new THREE.DirectionalLight(0xfff0d8, 3.2);
-sun.position.copy(SUN_DIR).multiplyScalar(40).add(new THREE.Vector3(0, 0, -3));
-sun.target.position.set(0, 0, -3);
+const sun = new THREE.DirectionalLight(0xfff0d8, 3);
+sun.position.copy(SUN_DIR).multiplyScalar(40).add(center);
+sun.target.position.copy(center);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 90 });
+const reach = Math.max(width, depth);
+Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 90 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 world.add(sun, sun.target);
-world.add(new THREE.HemisphereLight(0xcfe6ff, 0x8a9a6a, 0.5));
+world.add(new THREE.HemisphereLight(0xeaf3ff, 0xb9ab95, 1.1));
 
 // image-based light + reflections from the same procedural sky
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -62,98 +82,57 @@ scene.environmentIntensity = 0.55;
 
 // AR-only: lets the building cast a soft shadow on the real floor
 const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.3 }));
-shadowCatcher.position.set(0, 0.002, -3);
+shadowCatcher.position.set(center.x, -0.24, center.z);
 shadowCatcher.receiveShadow = true;
 shadowCatcher.visible = false;
 world.add(shadowCatcher);
 
 /* ------------------------------------------------------------------ controls */
-const inDeck = (x, z) => x > DECK.x0 && x < DECK.x1 && z > DECK.z0 && z < DECK.z1;
+const floorRects = [...space.rooms.flatMap((r) => r.cells), space.landing];
 const walker = new Walker(camera, stage, {
   colliders: building.collidersFor(store.design),
-  groundY: (x, z) => (inDeck(x, z) ? 0 : landscape.terrainHeight(x, z + DIMS.D / 2)),
-  bounds: (x, z) => Math.hypot(x, z + DIMS.D / 2) < 38,
+  bounds: (x, z) => floorRects.some((r) => inRect(r, x, z)),
   joystick: $('#joystick'),
 });
 const motion = new MotionControl(walker, { onState: (text) => { $('#hint').textContent = text; } });
 const orbit = new OrbitControls(camera, stage);
-orbit.target.copy(center);
 orbit.enableDamping = true;
-orbit.maxPolarAngle = Math.PI * 0.495;
+orbit.maxPolarAngle = Math.PI * 0.45;
 orbit.minDistance = 4;
-orbit.maxDistance = 45;
+orbit.maxDistance = 60;
 orbit.enabled = false;
 
-/* ------------------------------------------------------------------ guided tour */
-const WALK_SPEED = 1.5; // m/s
-const tourStops = [
-  { x: 0, z: 9, yaw: 0, pitch: 0.02, text: 'A simple one-room pavilion. Approach the entrance.' },
-  { x: 0, z: 0.9, yaw: 0, pitch: 0, text: 'The door opens straight into the room.' },
-  { x: 0, z: -1.0, yaw: 0, pitch: -0.05, text: () => byId(LAYOUTS, store.design.layout).caption },
-  { x: 0.4, z: -4.9, yaw: 0.12, pitch: 0.04, text: 'The glass window: a 5 m panorama of the landscape beyond.' },
-  { x: -1.6, z: -5.0, yaw: 0.9, pitch: 0.0, text: 'Look along the glass to the lake and the mountains.' },
-];
-const tour = { active: false, i: 0, hold: 0, route: [] };
+/** Just inside the front door, looking the way that shows the most. */
+function comeIn() {
+  walker.setPose(space.entry.x, space.entry.z, openView(space, space.entry, walker.colliders));
+}
 
-/** Head for stop i. The route goes around whatever furniture is in the way. */
-function goToStop(i, jump = false) {
-  const s = tourStops[i];
-  tour.i = i; tour.hold = 0; tour.route = [];
-  if (!jump) tour.route = findPath({ x: walker.x, z: walker.z }, s, walker.colliders) ?? [];
-  if (jump) walker.setPose(s.x, s.z, s.yaw, s.pitch);
-  showCaption(typeof s.text === 'function' ? s.text() : s.text);
-}
-function startTour() {
-  tour.active = true;
-  goToStop(0, true);
-}
-function stopTour() {
-  tour.active = false;
-  showCaption('');
-}
-function updateTour(dt) {
-  dt = Math.min(dt, 0.05);
-  const s = tourStops[tour.i];
-  let { x, z } = walker;
-  let left = WALK_SPEED * dt;
-  while (left > 0 && tour.route.length) {
-    const p = tour.route[0], d = Math.hypot(p.x - x, p.z - z);
-    if (d <= left) { x = p.x; z = p.z; left -= d; tour.route.shift(); }
-    else { x += ((p.x - x) / d) * left; z += ((p.z - z) / d) * left; left = 0; }
-  }
-  walker.blendTo({ x, z, yaw: s.yaw, pitch: s.pitch }, 1 - Math.pow(0.15, dt));
-  if (tour.route.length) return;
-  tour.hold += dt;
-  if (tour.hold > 3.2) {
-    const next = (tour.i + 1) % tourStops.length;
-    goToStop(next, next === 0); // loop back: jump to the start instead of walking out again
-  }
-}
-function showCaption(text) {
+function showCaption(text: string) {
   const el = $('#caption');
   el.textContent = text;
   el.classList.toggle('show', !!text);
 }
+const tour = new Tour(walker, tourStops(plan, space), showCaption);
 
 /* ------------------------------------------------------------------ modes */
-let mode = 'walk'; // walk | orbit | tour | ar
+type Mode = 'walk' | 'orbit' | 'tour' | 'ar';
+let mode: Mode = 'walk';
 const hint = $('#hint');
 const isTouch = matchMedia('(pointer: coarse)').matches;
-const HINTS = {
+const HINTS: Record<Mode, string> = {
   walk: isTouch ? 'Left thumb: move · Right thumb: look' : 'Click and drag (or click to lock the mouse) to look · WASD to move · Shift to run',
-  orbit: 'Drag to orbit · scroll or pinch to zoom · toggle the roof for a cutaway',
+  orbit: 'Drag to orbit · scroll or pinch to zoom · toggle the ceiling for a cutaway',
   tour: 'Guided tour · move or click to take over',
+  ar: '',
 };
 
 function showHint() {
-  hint.textContent = editor.isOpen
-    ? 'Tap a wall, the floor or a piece of furniture · drag a selected piece to move it'
-    : HINTS[mode] || '';
+  hint.textContent = editor.isOpen ? 'Tap a wall, a floor or a piece of furniture · drag a selected piece to move it' : HINTS[mode];
 }
 
-function setMode(next) {
+function setMode(next: Mode) {
   if (mode === 'ar') return;
-  if (mode === 'tour') stopTour();
+  if (mode === 'tour') showCaption('');
   if (next !== 'walk' && motion.active) {
     motion.stop();
     $('#motion').classList.remove('on');
@@ -162,23 +141,25 @@ function setMode(next) {
   walker.enable(next === 'walk' || next === 'tour');
   orbit.enabled = next === 'orbit';
   if (next === 'orbit') {
-    camera.position.set(9, 8.5, 6);
+    const d = Math.max(width, depth);
+    camera.position.set(center.x + d * 0.35, d * 1.25, center.z + d * 0.75);
     camera.rotation.order = 'XYZ';
     orbit.target.copy(center);
     orbit.update();
+    setRoof(false); // otherwise the roof hides the whole home
   } else {
     camera.rotation.order = 'YXZ';
     walker.setPose(walker.x, walker.z, walker.yaw, walker.pitch);
+    setRoof(true);
   }
-  if (next === 'tour') startTour();
-  document.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === next));
+  if (next === 'tour') tour.start();
+  document.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === next));
   if (editor.isOpen && next === 'tour') editor.close();
-  if (editor.isOpen && next === 'orbit') setRoof(false); // otherwise the roof hides everything you edit
   showHint();
-  document.body.classList.toggle('touch-walk', isTouch && (next === 'walk' || next === 'tour'));
+  document.body.classList.toggle('touch-walk', isTouch && next !== 'orbit');
 }
 walker.onUserInput = () => { if (mode === 'tour') setMode('walk'); };
-document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode as Mode)));
 
 /* Phone-in-hand: gyro looks, real steps move (for browsers without WebXR, e.g. iOS Safari) */
 const motionBtn = $('#motion');
@@ -196,22 +177,21 @@ motionBtn.addEventListener('click', async () => {
     await motion.start();
     motionBtn.classList.add('on');
   } catch (e) {
-    hint.textContent = e.message;
+    hint.textContent = (e as Error).message;
   }
 });
 
-function setRoof(on) {
+function setRoof(on: boolean) {
   building.roofGroup.visible = on;
   $('#roof').classList.toggle('on', !on);
 }
 $('#roof').addEventListener('click', () => setRoof(!building.roofGroup.visible));
 
 /* ------------------------------------------------------------------ design editor */
-const editor = new Editor({
-  store, building, camera, stage, scene,
+const editor: Editor = new Editor({
+  store, space, building, camera, stage, scene,
   onToggle(open) {
     if (open && mode === 'tour') setMode('walk');
-    if (open && mode === 'orbit') setRoof(false);
     walker.lockOnClick = !open;
     if (open && document.pointerLockElement) document.exitPointerLock();
     $('#design').classList.toggle('on', open);
@@ -227,13 +207,13 @@ store.subscribe((design) => {
   saveCurrent(design);
 });
 
-/* "AR look" simulation: portal-only landscape over a fake camera backdrop (works without a headset/phone) */
+/* "AR look" simulation: portal-only landscape over a fake camera backdrop (works without a phone) */
 let sim = false;
-function setSim(on) {
+function setSim(on: boolean) {
   sim = on;
   landscape.setPortal(on);
   shadowCatcher.visible = on;
-  scene.fog.far = on ? 1e5 : 420;
+  (scene.fog as THREE.Fog).far = on ? 1e5 : 460;
   document.body.classList.toggle('sim', on);
   $('#sim').classList.toggle('on', on);
 }
@@ -241,9 +221,8 @@ $('#sim').addEventListener('click', () => setSim(!sim));
 
 /* ------------------------------------------------------------------ real AR (WebXR) */
 const overlay = $('#ar-overlay');
-const arStatus = $('#ar-status');
 const ar = new ARSession({
-  renderer, scene, camera, world, overlay,
+  renderer, scene, world, overlay, footprint: bounds,
   onStart() {
     editor.close();
     setRoof(true);
@@ -252,7 +231,7 @@ const ar = new ARSession({
     orbit.enabled = false;
     landscape.setPortal(true);
     shadowCatcher.visible = true;
-    scene.fog.far = 1e5;
+    (scene.fog as THREE.Fog).far = 1e5;
     document.body.classList.add('ar');
     overlay.hidden = false;
   },
@@ -262,33 +241,33 @@ const ar = new ARSession({
     setSim(false);
     mode = 'walk';
     setMode('walk');
-    walker.setPose(0, 5.5, 0, 0);
+    comeIn();
   },
   onState(s) {
-    arStatus.textContent = s === 'placing'
-      ? 'Aim the ring at the floor where the entrance should be, then tap.'
-      : 'Placed. Walk through the door and look out of the window.';
+    $('#ar-status').textContent = s === 'placing'
+      ? 'Aim the ring at the floor where the front door should be, then tap.'
+      : 'Placed. Walk in through the door and look out of the windows.';
     $('#ar-replace').hidden = s === 'placing';
   },
 });
 overlay.addEventListener('beforexrselect', (e) => e.preventDefault());
 $('#ar-exit').addEventListener('click', () => ar.end());
 $('#ar-replace').addEventListener('click', () => ar.replace());
-overlay.querySelectorAll('[data-scale]').forEach((b) =>
+overlay.querySelectorAll<HTMLElement>('[data-scale]').forEach((b) =>
   b.addEventListener('click', () => {
     ar.setScale(Number(b.dataset.scale));
     overlay.querySelectorAll('[data-scale]').forEach((x) => x.classList.toggle('on', x === b));
   })
 );
 
-const arBtn = $('#ar');
+const arBtn = $<HTMLButtonElement>('#ar');
 ARSession.supported().then((ok) => {
   if (ok) {
-    arBtn.addEventListener('click', () => ar.start().catch((e) => { arBtn.textContent = 'AR failed: ' + e.message; }));
+    arBtn.addEventListener('click', () => ar.start().catch((e: Error) => { arBtn.textContent = 'AR failed: ' + e.message; }));
   } else {
     arBtn.disabled = true;
     arBtn.title = 'WebXR immersive-AR needs Chrome on an ARCore Android phone (HTTPS or localhost). Use “AR look” to preview the effect.';
-    arBtn.querySelector('span').textContent = 'AR unavailable';
+    arBtn.querySelector('span')!.textContent = 'AR unavailable';
   }
 });
 
@@ -306,18 +285,19 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const clock = new THREE.Clock();
-renderer.setAnimationLoop((_, frame) => {
+const clock = new THREE.Timer();
+renderer.setAnimationLoop((time, frame) => {
+  clock.update(time);
   const dt = clock.getDelta();
   if (mode === 'walk') walker.update(dt);
-  else if (mode === 'tour') updateTour(dt);
+  else if (mode === 'tour') tour.update(dt);
   else if (mode === 'orbit') orbit.update();
   else if (mode === 'ar') ar.update(frame);
   renderer.render(scene, camera);
 });
 
 setMode('walk');
-walker.setPose(0, 6.5, 0, 0.0);
+comeIn();
 
 // handy for debugging from the console
-window.__walk = { store, editor, tour, updateTour, building, walker, motion, setMode, setSim, camera, scene, world, renderer };
+Object.assign(window, { __walk: { store, space, editor, tour, building, walker, setMode, setSim, camera, scene, renderer } });

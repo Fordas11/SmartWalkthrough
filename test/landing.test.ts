@@ -1,27 +1,27 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import { test } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { buildTimeline, centreOf, locate } from '../site/timeline.js';
-import { ROOMS } from '../site/homes.js';
-import { PLANS } from '../site/plans.js';
+import { buildTimeline, centreOf, locate } from '../src/landing/timeline.ts';
+import { ROOMS } from '../src/domain/rooms.ts';
+import { PLANS, type HomeId } from '../src/domain/plans.ts';
 
-const media = new URL('../site/media/', import.meta.url);
+const media = new URL('../public/media/', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('manifest.json', media), 'utf8'));
 
 test('every picture and clip the walk can ask for is there', () => {
   for (const s of ['0-riverbank.jpg', '1-tower.jpg', '2-entrance.jpg', '6-evening.jpg']) assert.ok(existsSync(new URL(s, media)), s);
   for (const room of manifest.rooms) {
     const [home, k] = room.split('-');
-    assert.ok(ROOMS[home], room);
+    assert.ok(ROOMS[home as HomeId], room);
     assert.ok(existsSync(new URL(`homes/${home}/${k}.jpg`, media)), room);
   }
-  for (const [dir, n] of Object.entries(manifest.frames)) assert.equal(readdirSync(new URL(`${dir}/`, media)).length, n, dir);
+  for (const [dir, n] of Object.entries<number>(manifest.frames)) assert.equal(readdirSync(new URL(`${dir}/`, media)).length, n, dir);
 });
 
 test('the rooms the walk visits are in the floor plan of that home', () => {
   assert.deepEqual(Object.keys(ROOMS).sort(), Object.keys(PLANS).sort());
   for (const [home, names] of Object.entries(ROOMS)) {
-    const plan = PLANS[home];
+    const plan = PLANS[home as HomeId];
     for (const name of names) assert.ok(plan.rooms.some((r) => r[0] === name && (!plan.own || r[4] === plan.own)), `${home}: ${name}`);
   }
 });

@@ -1,89 +1,64 @@
 # Smart Walkthrough (prototype)
 
-Walk through a simple AR building in the browser. three.js + WebXR, no build step.
+Choose an apartment in a planned riverside tower, walk to it, then walk through it in 3D or AR and change its walls, floors, furniture and layouts.
+
+Needs [Node.js](https://nodejs.org) 22.18 or newer.
 
 ```bash
 npm install
-npm start        # http://localhost:8000
-npm test         # design rules, layouts, share links, routes
+npm start          # http://localhost:8000, reloads as you edit
+npm run check      # type check, tests and production build (CI runs the same)
+npm run preview    # serve the built site from dist/
 ```
 
-## The building
-A one-room pavilion (8 × 6 m). Origin is the centre of the front door threshold; the room extends toward -z.
-The back wall has a 5 × 1.9 m glass window with a landscape behind it (hills, pine forest, lake, mountains, sky).
+## How it fits together
 
-## Design editor
-Press **Design**, then tap a wall, the floor or a piece of furniture.
+One set of floor plans drives everything: the plan sheet on the tower page, the 3D home, where furniture may stand and the guided tour.
 
-- **Walls:** 12 colours and 4 finishes, for one wall or all of them. **Floor:** 8 materials.
-- **Furniture:** 21 pieces to add, recolour, turn (`R`), swap, drag or remove (`Delete`). Pieces snap to walls, never overlap and block walking.
-- **Layouts:** Lounge, Bedroom, Dining and work. A layout replaces the furniture only.
-- **Undo / redo** with the buttons or `Ctrl+Z` / `Ctrl+Shift+Z`.
-- The current design and the named ones are kept in this browser. **Copy link** puts the whole design in the address after `#`, so it is not sent to the server.
+```
+index.html               the tower page: choose a home, scroll to walk there
+walkthrough/index.html   that home in 3D and AR:  ?floor=9&wing=river&home=river
 
-A design is plain data (`src/design.js`). The choices live in `src/catalog.js`; to add a piece, describe it there and model it in `src/furniture.js`.
-AR shows the current design, but editing inside AR is not possible yet.
+src/domain/    plain data and rules, no DOM or three.js, tested in Node
+  plans.ts       floor plans in metres          home.ts     which home is on which floor and wing
+  space.ts       plan → rooms, walls, openings  design.ts   one person's choices, placement, share links
+  catalog.ts     colours, floors, furniture     arrange.ts  ready-made room layouts
+  path.ts        walking routes                 rooms.ts    rooms shown in the scroll walk
+src/engine/    three.js: building, furniture, landscape, walking, tour, motion, AR
+src/editor/    the Design panel
+src/landing/   the tower page: apartments.ts, ride.ts, drawing.ts, timeline.ts
+src/walkthrough/  wires the 3D page together
+src/app/       saving in the browser
+public/media/  pictures and clips of the tower page
+```
 
-## Modes
+To add a home, draw it in `plans.ts` and give it a place in `home.ts`; the tests check that its furniture fits and that every room can be reached. To add a piece of furniture, describe it in `catalog.ts` and model it in `engine/furniture.ts`.
+
+## The walkthrough
+
 | Mode | What it does |
 |---|---|
-| Walk | First person. WASD + mouse (click to lock / drag), Shift to run. Touch: left thumb moves, right thumb looks. Walls collide. |
-| Orbit | Outside view. **Cutaway** hides the roof. |
-| Tour | Guided walk with captions. Any input takes over. |
-| AR look | Desktop preview of the AR effect: the landscape is drawn *only through the window* over a fake camera backdrop. |
-| Motion | Phone in hand (iOS/Android, touch devices only): the gyroscope controls where you look and real steps move you forward along that heading. Needs **HTTPS** for sensor permission, see below. No true position tracking, steps are estimated from accelerometer bounces. The left-thumb joystick still works. |
-| Enter AR | Real WebXR immersive-AR (Android Chrome / ARCore). Aim the ring at the floor, tap to place the door threshold, then physically walk in. Scale: life-size, 1:4, 1:20 tabletop. |
+| Walk | First person. WASD + mouse, Shift to run. Touch: left thumb moves, right thumb looks. |
+| Orbit | Outside view with the ceiling off. |
+| Tour | Guided walk through every room. Any input takes over. |
+| AR look | Desktop preview of AR: the landscape is drawn only through the windows. |
+| Motion | Touch devices: the gyroscope looks around and real steps move you. Needs HTTPS. |
+| Enter AR | WebXR on Android Chrome. Put the front door on the floor and walk in. Life-size, 1:4 or 1:20. |
 
-## How the window "portal" works
-The window opening has an invisible mask that writes `stencil = 1`. In AR mode every landscape material only renders where stencil equals 1,
-so the real world shows everywhere except through the glass. See `src/building.js` (`mask`) and `src/landscape.js` (`setPortal`).
+**Design** changes one wall, a room or the whole home; floors room by room; furniture to add, move, turn, swap or remove; and a layout for each living room and bedroom. Designs are saved in the browser for each kind of home. **Copy link** keeps the design after `#`, so it is not sent to a server.
 
-## Trying real AR on a phone
-WebXR needs a secure context. Easiest: plug in an Android phone with USB debugging, then
+## The tower page pictures
 
-```bash
-adb reverse tcp:8000 tcp:8000
-```
-
-and open `http://localhost:8000` in Chrome on the phone (localhost counts as secure).
-iOS Safari has no WebXR immersive-AR, so it only gets Walk / Orbit / Tour / AR look.
-
-## Motion mode on an iPhone (needs HTTPS)
-iOS only gives web pages motion sensors on a secure (https) page, so plain `http://<pc-ip>:8000` will not work for Motion. Use a temporary tunnel:
-
-```bash
-npm start
-npx cloudflared tunnel --url http://localhost:8000
-```
-
-Open the printed `https://….trycloudflare.com` link in Safari, tap **Motion**, and allow *Motion & Orientation Access*.
-
-## Scroll page
-`/site/` is the public landing page. Visitors first choose a home by pointing at the tower (or with the floor slider and wing buttons), then scroll through a walk to that apartment:
-riverbank, tower with the chosen apartment lit, entrance, two of its rooms, evening.
-
-There is one picture of the tower for each wing (`tower` for the park side, `river`, `town`, `courtyard`) and a flight from the park side to each of the others (`turn-river`, `turn-town`, `turn-courtyard`). The floor plans are data in `site/plans.js`; `site/drawing.js` draws them, `site/apartments.js` lights the apartment on the pictures of the tower, and `site/ride.js` plays the walk. The two rooms shown for each home are listed in `site/homes.js`. The plans are concept layouts, not construction drawings.
-
-The pictures and clips in `site/media` were made in Google Flow. The tower is modelled on Kaunorama in Kaunas, and the rooms were described to Flow from the floor plans, so they match only roughly. To replace any of them, name the files
-`riverbank`, `tower`, `entrance`, `evening`, `<home>-a` and `<home>-b` (for example `river-a.jpg` and `river-a.mp4`), put them in one folder and run (needs [ffmpeg](https://ffmpeg.org)):
+The pictures and clips in `public/media` were made in Google Flow. The tower is modelled on Kaunorama in Kaunas, and the rooms were described from the floor plans, so they match only roughly. To replace any of them, name the files `riverbank`, `tower`, `entrance`, `evening`, `<home>-a` and `<home>-b` (for example `river-a.jpg` and `river-a.mp4`), put them in one folder and run (needs [ffmpeg](https://ffmpeg.org)):
 
 ```bash
 npm run site:media -- path/to/folder
 ```
 
-## Layout
-- `site/` – scroll page; `timeline.js` decides what is on screen, `ride.js` draws it
-- `src/motion.js` – gyro look + step detection for phones
-- `src/building.js` – walls, glass window, colliders, portal mask
-- `src/landscape.js` – sky shader, terrain, lake, trees, portal switch
-- `src/walk.js` – first-person controller + collision
-- `src/ar.js` – WebXR session, hit-test reticle, placement
-- `src/catalog.js` – colours, finishes, floors, furniture and layouts to choose from
-- `src/design.js` – the design as data: placement rules, validation, undo, share links
-- `src/editor.js`, `src/editor.css` – Design panel, selecting and dragging
-- `src/furniture.js`, `src/textures.js` – 3D models and generated materials
-- `src/storage.js` – saving in the browser, reading shared links
-- `src/path.js` – walking routes around furniture (tour)
-- `src/main.js` – scene, modes, tour, UI wiring
+## Trying it on a phone
 
-`server.mjs` only serves `index.html`, `src/` and the three.js files. Add new public folders to `isPublic`.
+WebXR and motion sensors need a secure page. On Android, plug the phone in with USB debugging, run `adb reverse tcp:8000 tcp:8000` and open `http://localhost:8000` in Chrome. On iPhone (no WebXR, so no AR), use a temporary tunnel: `npx cloudflared tunnel --url http://localhost:8000`.
+
+## Not built yet
+
+Placing the building at its real location, loading a designer's own 3D model, and accounts or online saving. The floor plans are concept layouts, not construction drawings.

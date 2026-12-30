@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** Small seeded random generator, so a finish looks the same on every visit. */
-function rng(seed) {
+function rng(seed: number) {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) | 0;
@@ -11,17 +11,20 @@ function rng(seed) {
   };
 }
 const S = 512;
+type G = CanvasRenderingContext2D;
+type Rand = () => number;
+type Draw = (g: G, r: Rand) => void;
 
-function speckle(g, r, n, colors, min, max) {
+function speckle(g: G, r: Rand, n: number, colors: string[], min: number, max: number) {
   for (let i = 0; i < n; i++) {
-    g.fillStyle = colors[Math.floor(r() * colors.length)];
+    g.fillStyle = colors[Math.floor(r() * colors.length)]!;
     const s = min + r() * (max - min);
     g.beginPath();
     g.ellipse(r() * S, r() * S, s, s * (0.5 + r() * 0.5), r() * 3, 0, 7);
     g.fill();
   }
 }
-function planks(h, s, l) {
+function planks(h: number, s: number, l: number): Draw {
   return (g, r) => {
     for (let i = 0; i < 8; i++) {
       g.fillStyle = `hsl(${h} ${s + r() * 8}% ${l + r() * 9}%)`;
@@ -37,14 +40,14 @@ function planks(h, s, l) {
     }
   };
 }
-function tiles(base, vein, grout, n) {
+function tiles(base: string[], vein: string, grout: string, n: number): Draw {
   return (g, r) => {
     const t = S / n;
     for (let i = 0; i < n * n; i++) {
       const x = (i % n) * t, y = Math.floor(i / n) * t;
       g.save();
       g.beginPath(); g.rect(x, y, t, t); g.clip();
-      g.fillStyle = base[Math.floor(r() * base.length)];
+      g.fillStyle = base[Math.floor(r() * base.length)]!;
       g.fillRect(x, y, t, t);
       g.strokeStyle = vein;
       for (let k = 0; k < 5; k++) {
@@ -59,11 +62,11 @@ function tiles(base, vein, grout, n) {
     for (let i = 0; i < n; i++) { g.fillRect(i * t, 0, 3, S); g.fillRect(0, i * t, S, 3); }
   };
 }
-const fill = (c) => (g) => { g.fillStyle = c; g.fillRect(0, 0, S, S); };
-const both = (...fns) => (g, r) => fns.forEach((f) => f(g, r));
+const fill = (c: string) => (g: G) => { g.fillStyle = c; g.fillRect(0, 0, S, S); };
+const both = (...fns: Draw[]): Draw => (g, r) => fns.forEach((f) => f(g, r));
 
 /** size = metres covered by one repeat. Wall finishes are grey so the chosen colour can tint them. */
-const RECIPES = {
+const RECIPES: Record<string, { size: number; roughness: number; draw: Draw | null }> = {
   oak: { size: 2, roughness: 0.55, draw: planks(30, 38, 52) },
   walnut: { size: 2, roughness: 0.5, draw: planks(22, 38, 27) },
   ash: { size: 2, roughness: 0.6, draw: planks(38, 26, 73) },
@@ -100,16 +103,18 @@ const RECIPES = {
   },
 };
 
-const cache = new Map();
+interface Surface { size: number; roughness: number; map: THREE.CanvasTexture | null; canvas: HTMLCanvasElement | null }
+const cache = new Map<string, Surface>();
 /** { map, bump, size, roughness, canvas } for a floor or wall finish. */
-export function surface(id) {
-  if (cache.has(id)) return cache.get(id);
-  const { draw, size, roughness } = RECIPES[id];
-  const out = { size, roughness, map: null, canvas: null };
+export function surface(id: string): Surface {
+  const known = cache.get(id);
+  if (known) return known;
+  const { draw, size, roughness } = RECIPES[id]!;
+  const out: Surface = { size, roughness, map: null, canvas: null };
   if (draw) {
     const cv = document.createElement('canvas');
     cv.width = cv.height = S;
-    draw(cv.getContext('2d'), rng([...id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)));
+    draw(cv.getContext('2d')!, rng([...id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7)));
     const map = new THREE.CanvasTexture(cv);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.colorSpace = THREE.SRGBColorSpace;
@@ -123,7 +128,7 @@ export function surface(id) {
 }
 
 /** Dress a standard material in a finish, optionally tinted. */
-export function applySurface(material, id, tint = '#ffffff') {
+export function applySurface(material: THREE.MeshStandardMaterial, id: string, tint = '#ffffff') {
   const s = surface(id);
   material.map = s.map;
   material.roughness = s.roughness;

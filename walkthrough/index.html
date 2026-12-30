@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Smart Walkthrough</title>
+</head>
+<body>
+  <canvas id="stage" aria-label="3D walkthrough view"></canvas>
+
+  <header class="brand glass"><a id="back" href="../">← Apartments</a> <small id="home-name"></small></header>
+
+  <div id="caption" role="status" aria-live="polite"></div>
+  <div id="hint"></div>
+  <div id="joystick" aria-hidden="true"><div class="thumb"></div></div>
+
+  <nav class="bar glass" aria-label="View controls">
+    <button data-mode="walk" class="on">Walk</button>
+    <button data-mode="orbit">Orbit</button>
+    <button data-mode="tour">Tour</button>
+    <button id="motion" hidden title="Look by tilting your phone, move by walking">Motion</button>
+    <span class="sep"></span>
+    <button id="roof" title="Hide the ceiling for a cutaway view">Cutaway</button>
+    <button id="sim" title="Preview the AR effect: landscape only visible through the window">AR look</button>
+  </nav>
+
+  <div class="actions glass">
+    <button id="design" aria-expanded="false" aria-controls="editor">Design</button>
+    <button id="ar" class="cta"><span>Enter AR</span></button>
+  </div>
+
+  <aside id="editor" class="glass" aria-label="Design editor" hidden></aside>
+
+  <div id="ar-overlay" hidden>
+    <div id="ar-top" class="glass"><span id="ar-status">Starting AR…</span></div>
+    <div id="ar-bottom" class="glass">
+      <button data-scale="1" class="on">Life-size</button>
+      <button data-scale="0.25">1:4</button>
+      <button data-scale="0.05">1:20 tabletop</button>
+      <button id="ar-replace" hidden>Re-place</button>
+      <button id="ar-exit">Exit</button>
+    </div>
+  </div>
+
+  <script type="module" src="../src/walkthrough/main.ts"></script>
+</body>
+</html>
