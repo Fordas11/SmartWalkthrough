@@ -27,7 +27,7 @@ const width = bounds.x1 - bounds.x0, depth = bounds.z1 - bounds.z0;
 const center = new THREE.Vector3((bounds.x0 + bounds.x1) / 2, 0.5, (bounds.z0 + bounds.z1) / 2);
 $('#home-name').textContent = `${plan.title} · floor ${chosen.floor}, ${WINGS[chosen.wing].toLowerCase()}, ${homeArea(plan).toFixed(0)} m²`;
 $<HTMLAnchorElement>('#back').href = `../${homeQuery(chosen)}`;
-document.title = `${plan.title} · Smart Walkthrough`;
+document.title = `${plan.title} · Kaunorama analog (portfolio piece)`;
 
 /* ------------------------------------------------------------------ renderer / scene */
 const stage = $<HTMLCanvasElement>('#stage');

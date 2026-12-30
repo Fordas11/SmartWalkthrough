@@ -1,4 +1,6 @@
-# Smart Walkthrough (prototype)
+# Kaunorama analog (Smart Walkthrough)
+
+**A portfolio piece, not a real website.** It is an independent concept modelled on [Kaunorama](https://kaunorama.lt/) in Kaunas, not affiliated with or endorsed by its developer.
 
 Choose an apartment in a planned riverside tower, walk to it, then walk through it in 3D or AR and change its walls, floors, furniture and layouts.
 
