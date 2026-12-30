@@ -1,50 +1,55 @@
 import * as THREE from 'three';
+import type { Rect } from '../domain/space.ts';
 
 const EYE = 1.65;
-const RADIUS = 0.3;
+const RADIUS = 0.25; // interior doors are 80 cm wide
 const WALK = 1.7;
 const RUN = 3.6;
 
-const lerpAngle = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+const lerpAngle = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
 /**
  * First-person walker: WASD + mouse (pointer lock or drag) on desktop,
  * virtual joystick + drag-to-look on touch. Simple circle-vs-AABB wall collision.
  */
+export interface Pose { x: number; z: number; yaw: number; pitch?: number }
+export interface WalkerOptions { colliders: Rect[]; bounds: (x: number, z: number) => boolean; joystick: HTMLElement }
+
 export class Walker {
-  /**
-   * @param {THREE.PerspectiveCamera} camera
-   * @param {HTMLElement} dom element receiving pointer events
-   * @param {{colliders:{x0:number,x1:number,z0:number,z1:number}[], groundY:(x:number,z:number)=>number, bounds:(x:number,z:number)=>boolean, joystick:HTMLElement}} opts
-   */
-  constructor(camera, dom, opts) {
+  camera: THREE.PerspectiveCamera;
+  dom: HTMLElement;
+  colliders: Rect[];
+  private inBounds: WalkerOptions['bounds'];
+  private stick: HTMLElement;
+  private stickThumb: HTMLElement;
+  x = 0; z = 0; yaw = 0; pitch = 0; y = EYE;
+  enabled = false;
+  lockOnClick = true; // off while editing, so clicks can select things
+  private keys = new Set<string>();
+  private move = new THREE.Vector2(); // joystick, x = strafe, y = forward
+  onUserInput = () => {};
+  orientation: THREE.Quaternion | null = null; // from the phone's gyroscope (overrides yaw/pitch)
+  pending = 0; // metres of queued forward travel from real steps
+  private fwd = new THREE.Vector3();
+
+  constructor(camera: THREE.PerspectiveCamera, dom: HTMLElement, opts: WalkerOptions) {
     this.camera = camera;
     this.dom = dom;
     this.colliders = opts.colliders;
-    this.groundY = opts.groundY;
     this.inBounds = opts.bounds;
     this.stick = opts.joystick;
-    this.stickThumb = opts.joystick.querySelector('.thumb');
-    this.x = 0; this.z = 5.5; this.yaw = 0; this.pitch = 0; this.y = EYE;
-    this.enabled = false;
-    this.lockOnClick = true; // off while editing, so clicks can select things
-    this.keys = new Set();
-    this.move = new THREE.Vector2(); // joystick, x = strafe, y = forward
-    this.onUserInput = () => {};
-    this.orientation = null; // optional quaternion from the phone's gyroscope (overrides yaw/pitch)
-    this.pending = 0; // metres of queued forward travel from real steps
-    this._fwd = new THREE.Vector3();
+    this.stickThumb = opts.joystick.querySelector<HTMLElement>('.thumb')!;
     camera.rotation.order = 'YXZ';
     this._bind();
   }
 
-  setPose(x, z, yaw, pitch = 0) {
+  setPose(x: number, z: number, yaw: number, pitch = 0) {
     this.x = x; this.z = z; this.yaw = yaw; this.pitch = pitch;
-    this.y = this.groundY(x, z) + EYE;
+    this.y = EYE;
     this.apply();
   }
 
-  enable(on) {
+  enable(on: boolean) {
     this.enabled = on;
     if (!on) {
       this.keys.clear();
@@ -58,20 +63,20 @@ export class Walker {
     if (this.orientation) {
       this.camera.quaternion.copy(this.orientation);
       // keep yaw/pitch in sync so movement follows where the phone points
-      this._fwd.set(0, 0, -1).applyQuaternion(this.orientation);
-      this.yaw = Math.atan2(-this._fwd.x, -this._fwd.z);
-      this.pitch = Math.asin(Math.max(-1, Math.min(1, this._fwd.y)));
+      this.fwd.set(0, 0, -1).applyQuaternion(this.orientation);
+      this.yaw = Math.atan2(-this.fwd.x, -this.fwd.z);
+      this.pitch = Math.asin(Math.max(-1, Math.min(1, this.fwd.y)));
     } else {
       this.camera.rotation.set(this.pitch, this.yaw, 0);
     }
   }
 
   /** A real step was detected: glide forward along the current heading. */
-  queueStep(metres) {
+  queueStep(metres: number) {
     this.pending = Math.min(this.pending + metres, 2);
   }
 
-  update(dt) {
+  update(dt: number) {
     if (!this.enabled) return;
     dt = Math.min(dt, 0.05);
     const k = this.keys;
@@ -97,14 +102,13 @@ export class Walker {
       mz += -cos * adv;
     }
     if (mx || mz) this._moveBy(mx, mz);
-    const targetY = this.groundY(this.x, this.z) + EYE;
-    this.y += (targetY - this.y) * Math.min(1, dt * 12);
+    this.y = EYE;
     this.pitch = Math.max(-1.35, Math.min(1.35, this.pitch));
     this.apply();
   }
 
   /** Move by (mx, mz) metres, sliding along walls. */
-  _moveBy(mx, mz) {
+  private _moveBy(mx: number, mz: number) {
     let nx = this.x + mx;
     let nz = this.z + mz;
     for (let pass = 0; pass < 2; pass++) {
@@ -118,8 +122,8 @@ export class Walker {
         else {
           // centre is inside the box: push out along the shallowest axis
           const pushes = [[c.x0 - RADIUS - nx, 0], [c.x1 + RADIUS - nx, 0], [0, c.z0 - RADIUS - nz], [0, c.z1 + RADIUS - nz]];
-          pushes.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-          nx += pushes[0][0]; nz += pushes[0][1];
+          pushes.sort((a, b) => Math.hypot(a[0]!, a[1]!) - Math.hypot(b[0]!, b[1]!));
+          nx += pushes[0]![0]!; nz += pushes[0]![1]!;
         }
       }
     }
@@ -127,19 +131,18 @@ export class Walker {
   }
 
   /** Step to a position while turning smoothly towards yaw / pitch (used by the guided tour). */
-  blendTo(pose, t) {
+  blendTo(pose: Pose, t: number) {
     this.x = pose.x;
     this.z = pose.z;
     this.yaw = lerpAngle(this.yaw, pose.yaw, t);
     this.pitch += ((pose.pitch ?? 0) - this.pitch) * t;
-    this.y += (this.groundY(this.x, this.z) + EYE - this.y) * t;
     this.apply();
   }
 
-  _bind() {
+  private _bind() {
     const dom = this.dom;
     addEventListener('keydown', (e) => {
-      if (!this.enabled || e.ctrlKey || e.metaKey || e.target.closest?.('input, button')) return;
+      if (!this.enabled || e.ctrlKey || e.metaKey || (e.target as Element).closest?.('input, button')) return;
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
       this.keys.add(e.code);
       this.onUserInput();
@@ -148,7 +151,7 @@ export class Walker {
     addEventListener('blur', () => this.keys.clear());
 
     // pointers: mouse looks (locked or dragging), touch splits the screen into move / look zones
-    const touches = new Map(); // pointerId -> {role, ox, oy, lx, ly}
+    const touches = new Map<number, { role: 'move' | 'look'; ox: number; oy: number; lx: number; ly: number }>();
     let dragging = false;
     dom.addEventListener('pointerdown', (e) => {
       if (!this.enabled) return;
@@ -156,7 +159,7 @@ export class Walker {
       if (e.pointerType === 'mouse') {
         dragging = true;
         dom.setPointerCapture(e.pointerId);
-        if (this.lockOnClick && document.pointerLockElement !== dom) dom.requestPointerLock?.()?.catch?.(() => {});
+        if (this.lockOnClick && document.pointerLockElement !== dom) (dom.requestPointerLock?.() as Promise<void> | undefined)?.catch?.(() => {});
       } else {
         const role = e.clientX < innerWidth * 0.5 ? 'move' : 'look';
         touches.set(e.pointerId, { role, ox: e.clientX, oy: e.clientY, lx: e.clientX, ly: e.clientY });
@@ -190,7 +193,7 @@ export class Walker {
       }
       t.lx = e.clientX; t.ly = e.clientY;
     });
-    const end = (e) => {
+    const end = (e: PointerEvent) => {
       dragging = false;
       const t = touches.get(e.pointerId);
       if (t?.role === 'move') {

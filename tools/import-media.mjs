@@ -4,20 +4,20 @@
 //   riverbank, tower, entrance, evening     the shared part of the walk (clips: riverbank, tower)
 //   river, town, courtyard                  the tower seen from those sides (the park side is `tower`)
 //   turn-river, turn-town, turn-courtyard   the flight from the park side round to each of them
-//   <home>-a, <home>-b                      the two rooms of a home, e.g. river-a (see site/homes.js)
+//   <home>-a, <home>-b                      the two rooms of a home, e.g. river-a (see src/domain/rooms.ts)
 // Anything that is not there keeps what the page already has.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ROOMS } from '../site/homes.js';
+import { ROOMS } from '../src/domain/rooms.ts';
 
 const from = process.argv[2];
 if (!from) {
   console.error('Usage: npm run site:media -- <folder of pictures and clips>');
   process.exit(1);
 }
-const media = fileURLToPath(new URL('../site/media/', import.meta.url));
+const media = fileURLToPath(new URL('../public/media/', import.meta.url));
 const manifestPath = join(media, 'manifest.json');
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const files = readdirSync(from);
@@ -25,7 +25,7 @@ const find = (name, types) => files.find((f) => new RegExp(`^${name}\\.(${types}
 const ffmpeg = (...args) => execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...args], { stdio: 'inherit' });
 const cover = (w, h) => `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`;
 
-// name in the folder -> [still in site/media, frame folder, frames to keep, webp quality]
+// name in the folder -> [still in public/media, frame folder, frames to keep, webp quality]
 const slots = {
   riverbank: ['0-riverbank.jpg', 'clip0', 60, 72],
   tower: ['1-tower.jpg', 'clip1', 60, 72],

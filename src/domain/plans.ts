@@ -4,12 +4,31 @@
  * The notch u < 3, v > 5 is the core. Outside walls: v = 0, u = 12, and v = 10 for u > 8.
  * Room: [name, kind, outline, label position]. Door: [x, y, wall 'h'|'v', width, swing side ±1].
  * Window: [x1, y1, x2, y2]. Item: [type, x, y, width, depth].
+ * The floor plan sheet and the 3D walkthrough are both built from this data.
  */
-const box = (x1, y1, x2, y2) => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
-const poly = (s) => s.split(' ').map((p) => p.split(',').map(Number));
+export type Pt = [number, number];
+export type RoomKind = 'bed' | 'live' | 'wet' | 'hall' | 'out' | 'core';
+/** The last value, on the shared lower-floor plan, says which of the two homes the room belongs to. */
+export type PlanRoom = [name: string, kind: RoomKind, outline: Pt[], label: Pt, own?: 'a' | 'b'];
+export type PlanDoor = [x: number, y: number, wall: 'h' | 'v', width: number, side: number];
+export type PlanWindow = [x1: number, y1: number, x2: number, y2: number];
+export type PlanItemType = 'bed' | 'desk' | 'wardrobe' | 'bath' | 'basin' | 'wc' | 'washer' | 'kitchen' | 'table' | 'sofa' | 'coffee' | 'island';
+export type PlanItem = [type: PlanItemType, x: number, y: number, width: number, depth: number];
+export interface Plan {
+  title: string;
+  rooms: PlanRoom[];
+  doors: PlanDoor[];
+  windows: PlanWindow[];
+  items: PlanItem[];
+  notes: string[];
+  own?: 'a' | 'b';
+}
+
+const box = (x1: number, y1: number, x2: number, y2: number): Pt[] => [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+const poly = (s: string): Pt[] => s.split(' ').map((p) => p.split(',').map(Number) as Pt);
 
 /** A family home: three bedrooms along the quiet long side, living in the far corner. */
-const river = {
+const river: Plan = {
   title: 'Three bedrooms, corner living', rooms: [
     ['Bedroom 3', 'bed', box(0, 0, 3.2, 3.8), [1.7, 2.5]],
     ['Bedroom 2', 'bed', box(3.2, 0, 7, 3.8), [5.1, 2.9]],
@@ -28,7 +47,7 @@ const river = {
 };
 
 /** Two people who work at home. */
-const park = {
+const park: Plan = {
   title: 'One bedroom and a study, open living', rooms: [
     ['Study, guests', 'bed', box(0, 0, 3.2, 3.8), [1.6, 2.6]],
     ['Bedroom', 'bed', box(3.2, 0, 7.2, 4.2), [5.4, 3.3]],
@@ -46,7 +65,7 @@ const park = {
 };
 
 /** A couple with one child: the main bedroom is a private suite. */
-const town = {
+const town: Plan = {
   title: 'Two bedrooms, main suite', rooms: [
     ['Bedroom 2', 'bed', box(0, 0, 3.2, 3.8), [1.7, 2.6]],
     ['Living, dining, kitchen', 'live', poly('3.2,0 12,0 12,6 7,6 7,4.2 3.2,4.2'), [8.3, 3]],
@@ -60,12 +79,12 @@ const town = {
   windows: [[.6, 0, 2.6, 0], [3.9, 0, 6.4, 0], [7.6, 0, 11.4, 0], [12, .6, 12, 5.4], [12, 6.6, 12, 9.4], [8.4, 10, 11.6, 10]],
   items: [['bed', .15, .15, .95, 2], ['desk', 1.5, .15, 1.4, .6], ['wardrobe', .1, 3.9, .6, 1],
     ['kitchen', 3.35, .1, 3.3, .62], ['table', 4.3, 1.9, 1.8, .9], ['sofa', 7.7, 4.8, 2.6, .9], ['coffee', 8.4, 3.8, 1.1, .6],
-    ['bed', 8.3, 6.12, 1.8, 2.1], ['wardrobe', 4.9, 6.75, 2, .6], ['bath', 5.9, 7.55, .95, 1.1], ['basin', 6.2, 9.45, .65, .45], ['wc', 4.95, 9.3, .45, .6], ['wc', 3.15, 9.3, .45, .6], ['bath', 3.9, 8.9, .8, 1]],
+    ['bed', 8.3, 6.12, 1.8, 2.1], ['wardrobe', 4.9, 5.75, .5, .95], ['bath', 5.9, 7.55, .95, 1.1], ['basin', 6.2, 9.45, .65, .45], ['wc', 4.95, 9.3, .45, .6], ['wc', 3.15, 9.3, .45, .6], ['bath', 3.9, 8.9, .8, 1]],
   notes: ['The main bedroom sits at the far end, reached through its own dressing room.', 'Cooking, eating and sitting share one corner with the longest views.', 'The second bedroom is at the other end, so both rooms get privacy.'],
 };
 
 /** For cooks who want to shut the kitchen door. */
-const back = {
+const back: Plan = {
   title: 'Two bedrooms, separate kitchen', rooms: [
     ['Bedroom 2', 'bed', box(0, 0, 3.2, 3.8), [1.7, 2.6]],
     ['Kitchen, dining', 'live', box(3.2, 0, 6.8, 4.2), [5, 3.4]],
@@ -85,7 +104,7 @@ const back = {
 };
 
 /** Lower floors: each wing splits into two smaller homes. */
-const small = {
+const small: Omit<Plan, 'title' | 'notes'> = {
   rooms: [
     ['Studio', 'live', poly('0,0 5.2,0 5.2,5 2.2,5 2.2,2.6 0,2.6'), [3.2, 3.4], 'a'],
     ['Bathroom', 'wet', box(0, 2.6, 2.2, 5), [1.1, 3.6], 'a'],
@@ -103,11 +122,11 @@ const small = {
     ['bed', 5.35, .9, 2.05, 1.6], ['wardrobe', 7.95, .2, .55, 3], ['bath', 5.3, 4.35, .7, 1.5], ['basin', 5.3, 6.2, .45, .6], ['wc', 5.3, 6.9, .6, .45],
     ['kitchen', 11.3, 6.2, .6, 3.4], ['table', 9.2, 7, 1.2, .9], ['sofa', 9.2, .6, .95, 2.6], ['coffee', 10.6, 1.4, .6, 1.1], ['wardrobe', 5.3, 9.3, 1.5, .6]],
 };
-const studio = { ...small, title: 'Studio', own: 'a', notes: ['One window wall nearly four metres wide, so the single room still feels open.', 'The bathroom and wardrobes sit at the back, away from daylight.', 'The bed tucks into the corner behind the entry view.'] };
-const couple = { ...small, title: 'One bedroom, corner living', own: 'b', notes: ['It gets the tip of the wing, with windows on three sides.', 'The bedroom has its own wall and door, away from the kitchen.', 'A full hall with built-in storage keeps the living room clear.'] };
+const studio: Plan = { ...small, title: 'Studio', own: 'a', notes: ['One window wall nearly four metres wide, so the single room still feels open.', 'The bathroom and wardrobes sit at the back, away from daylight.', 'The bed tucks into the corner behind the entry view.'] };
+const couple: Plan = { ...small, title: 'One bedroom, corner living', own: 'b', notes: ['It gets the tip of the wing, with windows on three sides.', 'The bedroom has its own wall and door, away from the kitchen.', 'A full hall with built-in storage keeps the living room clear.'] };
 
 /** Top floors: fewer rooms, more space and a roofed balcony at the tip. */
-const top = {
+const top: Plan = {
   title: 'Penthouse with a loggia', rooms: [
     ['Study, guests', 'bed', box(0, 0, 3.2, 3.8), [1.6, 2.6]],
     ['Main bedroom', 'bed', box(3.2, 0, 6.8, 4.2), [5.2, 3.4]],
@@ -119,15 +138,16 @@ const top = {
   ],
   doors: [[3, 6.3, 'v', 1, 1], [1.9, 3.8, 'h', .9, -1], [3.6, 4.2, 'h', .9, -1], [5.2, 5.2, 'h', .9, 1], [5.2, 7.4, 'h', .9, 1], [6.8, 4.25, 'v', .9, 1], [10.4, 2.5, 'v', 3, 0]],
   windows: [[.6, 0, 2.6, 0], [3.7, 0, 6.2, 0], [7.2, 0, 10, 0], [10.4, .3, 10.4, 9.7], [8.4, 10, 10.2, 10]],
-  items: [['desk', 1.4, .15, 1.6, .7], ['bed', .15, .15, .9, 2], ['bed', 3.35, .9, 2.05, 1.6], ['wardrobe', 6.1, .2, .6, 3.2], ['wardrobe', 4.9, 6.7, 1.8, .6], ['wardrobe', 3.1, 8.4, .6, 1.5],
+  items: [['desk', 1.4, .15, 1.6, .7], ['bed', .15, .15, .9, 2], ['bed', 3.35, .9, 2.05, 1.6], ['wardrobe', 6.1, .2, .6, 3.2], ['wardrobe', 4.9, 5.75, .5, .95], ['wardrobe', 3.1, 8.4, .6, 1.5],
     ['bath', 5.95, 7.55, .75, 1.7], ['basin', 4.95, 9.45, .7, .45], ['wc', 6.2, 9.3, .45, .6],
     ['sofa', 7.3, .6, .95, 2.8], ['coffee', 8.7, 1.4, .7, 1.2], ['table', 8.3, 4.6, 1, 2.4], ['kitchen', 6.9, 6, .62, 3.8], ['island', 8.3, 7.6, .9, 2], ['table', 10.8, 1.2, .8, .8]],
   notes: ['The whole tip becomes a loggia, a sheltered balcony the length of the wing.', 'The living room opens to it through a three metre sliding door.', 'The main bedroom has a walk-through dressing room and its own bathroom.'],
 };
 
 export const PLANS = { river, park, town, back, studio, couple, top };
+export type HomeId = keyof typeof PLANS;
 
 /** Area of a room outline in square metres. */
-export const areaOf = (p) => Math.abs(p.reduce((s, [x, y], i) => { const [a, b] = p[(i + 1) % p.length]; return s + x * b - a * y; }, 0)) / 2;
+export const areaOf = (p: Pt[]) => Math.abs(p.reduce((s, [x, y], i) => { const [a, b] = p[(i + 1) % p.length]!; return s + x * b - a * y; }, 0)) / 2;
 /** Indoor area of one home, measured to wall centres. */
-export const homeArea = (plan) => plan.rooms.filter((r) => r[1] !== 'out' && r[1] !== 'core' && (!plan.own || r[4] === plan.own)).reduce((s, r) => s + areaOf(r[2]), 0);
+export const homeArea = (plan: Plan) => plan.rooms.filter((r) => r[1] !== 'out' && r[1] !== 'core' && (!plan.own || r[4] === plan.own)).reduce((s, r) => s + areaOf(r[2]), 0);

@@ -1,15 +1,29 @@
 {
   "name": "smart-walkthrough",
-  "version": "0.1.0",
-  "description": "Web prototype for walking through augmented-reality buildings (three.js + WebXR)",
+  "version": "0.2.0",
+  "description": "Choose an apartment in a planned building, walk through it in 3D or AR, and change its finishes and furniture",
   "type": "module",
   "private": true,
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
-    "start": "node server.mjs 8000",
-    "site:media": "node tools/import-media.mjs",
-    "test": "node --test test/*.test.mjs"
+    "start": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "check": "tsc && vitest run && vite build",
+    "site:media": "node tools/import-media.mjs"
   },
   "dependencies": {
-    "three": "0.170.0"
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
   }
 }

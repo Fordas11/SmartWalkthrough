@@ -5,10 +5,14 @@
  */
 const HOLD = 0.7, CLIP = 1.3, FADE = 0.6;
 
-export function buildTimeline(clips) {
-  const segments = [];
+export type ClipKind = 'join' | 'own';
+export interface Segment { type: 'still' | 'clip' | 'fade'; i: number; from: number; to: number }
+export interface Timeline { segments: Segment[]; length: number }
+
+export function buildTimeline(clips: (ClipKind | undefined)[]): Timeline {
+  const segments: Segment[] = [];
   let at = 0;
-  const add = (type, i, length) => { segments.push({ type, i, from: at, to: at + length }); at += length; };
+  const add = (type: Segment['type'], i: number, length: number) => { segments.push({ type, i, from: at, to: at + length }); at += length; };
   clips.forEach((clip, i) => {
     add('still', i, HOLD);
     if (clip) add('clip', i, CLIP);
@@ -18,14 +22,14 @@ export function buildTimeline(clips) {
 }
 
 /** The part of the walk at t, and how far through it we are (0..1). */
-export function locate({ segments, length }, t) {
+export function locate({ segments, length }: Timeline, t: number) {
   const x = Math.min(length, Math.max(0, t));
-  const s = segments.find((e) => x <= e.to) ?? segments.at(-1);
+  const s = segments.find((e) => x <= e.to) ?? segments.at(-1)!;
   return { ...s, p: (x - s.from) / (s.to - s.from) };
 }
 
 /** Middle of still i: where its text is fully shown. The first and last sit at the very ends. */
-export function centreOf({ segments, length }, i) {
-  const s = segments.find((e) => e.type === 'still' && e.i === i);
+export function centreOf({ segments, length }: Timeline, i: number) {
+  const s = segments.find((e) => e.type === 'still' && e.i === i)!;
   return s.from === 0 ? 0 : s.to === length ? length : (s.from + s.to) / 2;
 }

@@ -3,24 +3,24 @@
  * glazing and door swings, floor finishes, the lift and stair, dimension lines, a scale bar
  * and numbered rooms that match the room schedule beside it.
  */
-import { areaOf } from './plans.js';
+import { areaOf, type Plan, type PlanItem, type PlanRoom, type Pt, type RoomKind } from '../domain/plans.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
-export const el = (parent, name, attrs = {}, text) => {
+export const el = <K extends keyof SVGElementTagNameMap>(parent: Element, name: K, attrs: Record<string, string | number> = {}, text?: string) => {
   const node = parent.appendChild(document.createElementNS(SVG, name));
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
   if (text !== undefined) node.textContent = text;
   return node;
 };
-const line = (g, x1, y1, x2, y2, cls) => el(g, 'line', { x1, y1, x2, y2, class: cls });
+const line = (g: Element, x1: number, y1: number, x2: number, y2: number, cls: string = '') => el(g, 'line', { x1, y1, x2, y2, class: cls });
 
 const OUTLINE = 'M0 0H12V10H3V5H0Z';
-const outside = (x1, y1, x2, y2) => (x1 === 12 && x2 === 12) || (y1 === y2 && (y1 === 0 || y1 === 10));
-const FINISH = { bed: 'wood', live: 'wood', hall: 'stone', wet: 'tile', out: 'deck', core: 'stone' };
+const outside = (x1: number, y1: number, x2: number, y2: number) => (x1 === 12 && x2 === 12) || (y1 === y2 && (y1 === 0 || y1 === 10));
+const FINISH: Record<RoomKind, string> = { bed: 'wood', live: 'wood', hall: 'stone', wet: 'tile', out: 'deck', core: 'stone' };
 
-function finishes(svg) {
+function finishes(svg: Element) {
   const defs = el(svg, 'defs');
-  const pattern = (id, w, h, d) => {
+  const pattern = (id: string, w: number, h: number, d: string) => {
     const p = el(defs, 'pattern', { id: `fin-${id}`, width: w, height: h, patternUnits: 'userSpaceOnUse' });
     el(p, 'rect', { width: w, height: h, class: `ground ${id}` });
     el(p, 'path', { d, class: 'grain' });
@@ -31,17 +31,17 @@ function finishes(svg) {
   pattern('deck', .18, 1, 'M0 0V1');
 }
 
-function item(g, [type, x, y, w, h]) {
-  const rect = (dx, dy, rw, rh, rx = .03, cls) => el(g, 'rect', { x: x + dx, y: y + dy, width: rw, height: rh, rx, ...(cls && { class: cls }) });
-  const oval = (cx, cy, rx, ry, cls) => el(g, 'ellipse', { cx: x + cx, cy: y + cy, rx, ry, ...(cls && { class: cls }) });
-  const chair = (cx, cy, flat) => el(g, 'rect', { x: x + cx - (flat ? .22 : .2), y: y + cy - (flat ? .2 : .22), width: flat ? .44 : .4, height: flat ? .4 : .44, rx: .12 });
+function item(g: Element, [type, x, y, w, h]: PlanItem) {
+  const rect = (dx: number, dy: number, rw: number, rh: number, rx = .03) => el(g, 'rect', { x: x + dx, y: y + dy, width: rw, height: rh, rx });
+  const oval = (cx: number, cy: number, rx: number, ry: number) => el(g, 'ellipse', { cx: x + cx, cy: y + cy, rx, ry });
+  const chair = (cx: number, cy: number, flat: boolean) => el(g, 'rect', { x: x + cx - (flat ? .22 : .2), y: y + cy - (flat ? .2 : .22), width: flat ? .44 : .4, height: flat ? .4 : .44, rx: .12 });
   if (type === 'wc') { // cistern against the wall, bowl in front of it
     const tall = h >= w;
     rect(0, tall ? h - .18 : 0, tall ? w : .18, tall ? .18 : h);
     oval(tall ? w / 2 : .18 + (w - .18) / 2, tall ? (h - .18) / 2 : h / 2, tall ? w * .36 : (w - .18) / 2, tall ? (h - .18) / 2 : h * .36);
     return;
   }
-  if (type === 'coffee') return rect(0, 0, w, h, .2);
+  if (type === 'coffee') { rect(0, 0, w, h, .2); return; }
   rect(0, 0, w, h, type === 'sofa' ? .14 : .03);
   if (type === 'bed') { // pillows go against the nearest short wall; a turned-back cover below them
     if (w > h) { const n = h > 1.2 ? 2 : 1; for (let i = 0; i < n; i++) rect(.1, .1 + i * h / n, .38, h / n - .2, .1); line(g, x + .62, y, x + .62, y + h); line(g, x + .78, y, x + .62, y + .3); }
@@ -65,7 +65,7 @@ function item(g, [type, x, y, w, h]) {
   if (type === 'wardrobe') { line(g, x, y, x + w, y + h); line(g, x + w, y, x, y + h); }
   if (type === 'kitchen') { // sink with tap, and a four-ring hob
     const tall = h > w;
-    const at = (t, off = 0) => (tall ? [w / 2 + off, h * t] : [w * t, h / 2 + off]);
+    const at = (t: number): Pt => (tall ? [w / 2, h * t] : [w * t, h / 2]);
     const [sx, sy] = at(.3);
     rect(sx - .22, sy - .22, .44, .44, .1);
     oval(sx, sy, .04, .04);
@@ -76,7 +76,7 @@ function item(g, [type, x, y, w, h]) {
   if (type === 'washer') { oval(w / 2, h / 2, .24, .24); oval(w / 2, h / 2, .14, .14); }
 }
 
-function core(svg) {
+function core(svg: Element) {
   const g = el(svg, 'g', { class: 'corework' });
   el(g, 'path', { d: 'M0 5V10H3', class: 'corewall' });
   el(g, 'rect', { x: .35, y: 5.35, width: 1.5, height: 1.75 });
@@ -90,27 +90,27 @@ function core(svg) {
 }
 
 /** A chain of dimensions along one side. `at` turns (distance along, offset) into x, y. */
-function chain(svg, marks, offset, turned) {
-  const at = (t) => (turned ? [offset, t] : [t, offset]);
+function chain(svg: Element, marks: number[], offset: number, turned: boolean) {
+  const at = (t: number): Pt => (turned ? [offset, t] : [t, offset]);
   const g = el(svg, 'g', { class: 'dim' });
-  line(g, ...at(marks[0]), ...at(marks[marks.length - 1]));
+  line(g, ...at(marks[0]!), ...at(marks[marks.length - 1]!));
   for (const m of marks) {
     const [x, y] = at(m);
     line(g, x - .11, y + .11, x + .11, y - .11); // the architect's slash
     if (turned) line(g, 12.3, m, offset + .12, m); else line(g, m, offset - .12, m, -.3);
   }
   marks.slice(1).forEach((m, i) => {
-    const mid = (m + marks[i]) / 2, [x, y] = at(mid);
-    el(g, 'text', turned ? { x: x + .3, y, transform: `rotate(90 ${x + .3} ${y})` } : { x, y: y - .13 }, (m - marks[i]).toFixed(2));
+    const mid = (m + marks[i]!) / 2, [x, y] = at(mid);
+    el(g, 'text', turned ? { x: x + .3, y, transform: `rotate(90 ${x + .3} ${y})` } : { x, y: y - .13 }, (m - marks[i]!).toFixed(2));
   });
 }
-const marksOn = (rooms, pick, ends) => [...new Set([...ends, ...rooms.flatMap((r) => r[2].map(pick).filter((v) => v !== null))])].sort((a, b) => a - b);
+const marksOn = (rooms: PlanRoom[], pick: (p: Pt) => number | null, ends: number[]) => [...new Set([...ends, ...rooms.flatMap((r) => r[2].map(pick).filter((v) => v !== null))])].sort((a, b) => a - b);
 
 /** Draws the plan into `svg` and returns the room schedule, one row for each numbered room. */
-export function drawPlan(svg, plan) {
+export function drawPlan(svg: SVGSVGElement, plan: Plan) {
   svg.replaceChildren();
   finishes(svg);
-  const mine = (r) => !plan.own || r[4] === plan.own;
+  const mine = (r: PlanRoom) => !plan.own || r[4] === plan.own;
   const fills = el(svg, 'g');
   for (const r of plan.rooms) el(fills, 'polygon', { points: r[2].join(' '), fill: `url(#fin-${FINISH[r[1]]})`, class: `room${mine(r) ? '' : ' other'}` });
   core(svg);
@@ -124,7 +124,7 @@ export function drawPlan(svg, plan) {
     for (const [x, y] of [[x1, y1], [x2, y2]]) line(svg, x - (flat ? 0 : t), y - (flat ? t : 0), x + (flat ? 0 : t), y + (flat ? t : 0), 'frame');
   }
   for (const [x, y, wall, width, side] of plan.doors) {
-    const h = wall === 'h', end = h ? [x + width, y] : [x, y + width];
+    const h = wall === 'h', end: Pt = h ? [x + width, y] : [x, y + width];
     const entry = x === 3 && !h; // the door from the landing, in the outside wall
     line(svg, x, y, end[0], end[1], entry ? 'gap wide' : 'gap');
     if (!side) { // sliding: two panels that pass each other
@@ -133,7 +133,7 @@ export function drawPlan(svg, plan) {
       else { line(svg, x - .03, y, x - .03, y + mid + .1, 'slide'); line(svg, x + .03, y + mid - .1, x + .03, y + width, 'slide'); }
       continue;
     }
-    const tip = h ? [x, y + side * width] : [x + side * width, y];
+    const tip: Pt = h ? [x, y + side * width] : [x + side * width, y];
     const sweep = (h ? side > 0 : side < 0) ? 1 : 0;
     el(svg, 'path', { d: `M${tip}A${width} ${width} 0 0 ${sweep} ${end}`, class: 'swing' });
     line(svg, x, y, tip[0], tip[1], 'leaf');
@@ -142,7 +142,7 @@ export function drawPlan(svg, plan) {
   for (const it of plan.items) item(furniture, it);
   el(svg, 'path', { d: 'M2.55 6.62L2.9 6.8L2.55 6.98Z', class: 'entry' });
 
-  const schedule = [];
+  const schedule: { n: number; name: string; size: string; area: number; out: boolean }[] = [];
   for (const r of plan.rooms) {
     const [name, kind, outline, [x, y]] = r;
     if (kind === 'core' || !mine(r)) continue;
