@@ -58,7 +58,21 @@ npx cloudflared tunnel --url http://localhost:8000
 
 Open the printed `https://….trycloudflare.com` link in Safari, tap **Motion**, and allow *Motion & Orientation Access*.
 
+## Scroll page
+`/site/` is the public landing page. Visitors first choose a home by pointing at the tower (or with the floor slider and wing buttons), then scroll through a walk to that apartment:
+riverbank, tower with the chosen apartment lit, entrance, two of its rooms, evening.
+
+There is one picture of the tower for each wing (`tower` for the park side, `river`, `town`, `courtyard`) and a flight from the park side to each of the others (`turn-river`, `turn-town`, `turn-courtyard`). The floor plans are data in `site/plans.js`; `site/drawing.js` draws them, `site/apartments.js` lights the apartment on the pictures of the tower, and `site/ride.js` plays the walk. The two rooms shown for each home are listed in `site/homes.js`. The plans are concept layouts, not construction drawings.
+
+The pictures and clips in `site/media` were made in Google Flow. The tower is modelled on Kaunorama in Kaunas, and the rooms were described to Flow from the floor plans, so they match only roughly. To replace any of them, name the files
+`riverbank`, `tower`, `entrance`, `evening`, `<home>-a` and `<home>-b` (for example `river-a.jpg` and `river-a.mp4`), put them in one folder and run (needs [ffmpeg](https://ffmpeg.org)):
+
+```bash
+npm run site:media -- path/to/folder
+```
+
 ## Layout
+- `site/` – scroll page; `timeline.js` decides what is on screen, `ride.js` draws it
 - `src/motion.js` – gyro look + step detection for phones
 - `src/building.js` – walls, glass window, colliders, portal mask
 - `src/landscape.js` – sky shader, terrain, lake, trees, portal switch

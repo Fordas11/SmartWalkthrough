@@ -1,0 +1,44 @@
+{
+  "rooms": [
+    "river-a",
+    "river-b",
+    "park-a",
+    "park-b",
+    "town-a",
+    "town-b",
+    "back-a",
+    "back-b",
+    "studio-a",
+    "studio-b",
+    "couple-a",
+    "couple-b",
+    "top-a",
+    "top-b"
+  ],
+  "frames": {
+    "clip0": 60,
+    "clip1": 60,
+    "homes/river/a": 48,
+    "homes/river/b": 48,
+    "homes/park/a": 48,
+    "homes/park/b": 48,
+    "homes/town/a": 48,
+    "homes/town/b": 48,
+    "homes/back/a": 48,
+    "homes/back/b": 48,
+    "homes/studio/a": 48,
+    "homes/studio/b": 48,
+    "homes/couple/a": 48,
+    "homes/couple/b": 48,
+    "homes/top/a": 48,
+    "homes/top/b": 48,
+    "turn-river": 48,
+    "turn-town": 48,
+    "turn-back": 48
+  },
+  "views": [
+    "river",
+    "town",
+    "back"
+  ]
+}
