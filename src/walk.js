@@ -27,6 +27,7 @@ export class Walker {
     this.stickThumb = opts.joystick.querySelector('.thumb');
     this.x = 0; this.z = 5.5; this.yaw = 0; this.pitch = 0; this.y = EYE;
     this.enabled = false;
+    this.lockOnClick = true; // off while editing, so clicks can select things
     this.keys = new Set();
     this.move = new THREE.Vector2(); // joystick, x = strafe, y = forward
     this.onUserInput = () => {};
@@ -125,10 +126,10 @@ export class Walker {
     if (this.inBounds(nx, nz)) { this.x = nx; this.z = nz; }
   }
 
-  /** Smoothly interpolate towards a pose (used by the guided tour). */
+  /** Step to a position while turning smoothly towards yaw / pitch (used by the guided tour). */
   blendTo(pose, t) {
-    this.x += (pose.x - this.x) * t;
-    this.z += (pose.z - this.z) * t;
+    this.x = pose.x;
+    this.z = pose.z;
     this.yaw = lerpAngle(this.yaw, pose.yaw, t);
     this.pitch += ((pose.pitch ?? 0) - this.pitch) * t;
     this.y += (this.groundY(this.x, this.z) + EYE - this.y) * t;
@@ -138,7 +139,7 @@ export class Walker {
   _bind() {
     const dom = this.dom;
     addEventListener('keydown', (e) => {
-      if (!this.enabled || e.target instanceof HTMLInputElement) return;
+      if (!this.enabled || e.ctrlKey || e.metaKey || e.target.closest?.('input, button')) return;
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
       this.keys.add(e.code);
       this.onUserInput();
@@ -155,7 +156,7 @@ export class Walker {
       if (e.pointerType === 'mouse') {
         dragging = true;
         dom.setPointerCapture(e.pointerId);
-        if (document.pointerLockElement !== dom) dom.requestPointerLock?.()?.catch?.(() => {});
+        if (this.lockOnClick && document.pointerLockElement !== dom) dom.requestPointerLock?.()?.catch?.(() => {});
       } else {
         const role = e.clientX < innerWidth * 0.5 ? 'move' : 'look';
         touches.set(e.pointerId, { role, ox: e.clientX, oy: e.clientY, lx: e.clientX, ly: e.clientY });

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Smart Walkthrough</title>
+  <link rel="stylesheet" href="./src/editor.css">
   <style>
     :root {
       --ink: #f4f6f8;
@@ -31,13 +32,15 @@
     header.brand { position: fixed; top: max(var(--gutter), env(safe-area-inset-top)); left: var(--gutter); padding: 9px 14px; font-weight: 600; letter-spacing: .01em; }
     header.brand small { font-weight: 500; color: var(--ink-dim); margin-left: 6px; }
 
+    .actions { position: fixed; top: max(var(--gutter), env(safe-area-inset-top)); right: var(--gutter); display: flex; gap: 6px; padding: 5px; }
+
     nav.bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(var(--gutter), env(safe-area-inset-bottom)); display: flex; gap: 6px; padding: 6px; max-width: calc(100vw - 2 * var(--gutter)); overflow-x: auto; scrollbar-width: none; }
     nav.bar::-webkit-scrollbar { display: none; }
     nav.bar .sep { width: 1px; background: var(--panel-line); margin: 4px 2px; flex: none; }
     button { font: inherit; color: var(--ink); background: transparent; border: 0; border-radius: 10px; padding: 9px 14px; cursor: pointer; white-space: nowrap; flex: none; transition: background .15s, color .15s; }
     button:hover:not(:disabled) { background: rgba(255,255,255,.12); }
     button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-    button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+    button.on, button.on:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
     button:disabled { opacity: .45; cursor: not-allowed; }
     button.cta { background: rgba(127,227,193,.18); }
 
@@ -55,9 +58,9 @@
     #ar-overlay > * { pointer-events: auto; }
     #ar-top { position: absolute; left: var(--gutter); right: var(--gutter); top: max(var(--gutter), env(safe-area-inset-top)); padding: 12px 14px; text-align: center; }
     #ar-bottom { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(var(--gutter), env(safe-area-inset-bottom)); display: flex; gap: 6px; padding: 6px; max-width: calc(100vw - 2 * var(--gutter)); }
-    body.ar header.brand, body.ar nav.bar, body.ar #hint, body.ar #caption { display: none; }
+    body.ar header.brand, body.ar nav.bar, body.ar .actions, body.ar #hint, body.ar #caption { display: none; }
 
-    @media (max-width: 520px) { header.brand small { display: none; } button { padding: 9px 11px; } }
+    @media (max-width: 520px) { header.brand small { display: none; } button { padding: 9px 11px; } nav.bar { gap: 2px; padding: 5px; } nav.bar button { padding: 9px 8px; font-size: 13px; } nav.bar .sep { margin: 4px 0; } header.brand { font-size: 13px; padding: 13px 12px; } #ar:disabled { display: none; } }
   </style>
   <script type="importmap">
     { "imports": {
@@ -83,9 +86,14 @@
     <span class="sep"></span>
     <button id="roof" title="Hide the roof for a cutaway view">Cutaway</button>
     <button id="sim" title="Preview the AR effect: landscape only visible through the window">AR look</button>
-    <span class="sep"></span>
-    <button id="ar" class="cta"><span>Enter AR</span></button>
   </nav>
+
+  <div class="actions glass">
+    <button id="design" aria-expanded="false" aria-controls="editor">Design</button>
+    <button id="ar" class="cta"><span>Enter AR</span></button>
+  </div>
+
+  <aside id="editor" class="glass" aria-label="Design editor" hidden></aside>
 
   <div id="ar-overlay" hidden>
     <div id="ar-top" class="glass"><span id="ar-status">Starting AR…</span></div>
